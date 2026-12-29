@@ -21,6 +21,9 @@
       this.fireflies = this._createFireflies(FairyRescue.CONFIG.FIREFLY_COUNT);
       this.flora = this._createFlora(14);
       this.menuFairies = this._createMenuFairies();
+      this.level1Renderer = FairyRescue.Level1ForestRenderer
+        ? new FairyRescue.Level1ForestRenderer(this.width, this.height)
+        : null;
       this.mistBands = [
         { y: 0.69, height: 54, speed: 9, offset: 0, alpha: 0.65 },
         { y: 0.78, height: 42, speed: -6, offset: 320, alpha: 0.45 }
@@ -158,6 +161,13 @@
 
     render(level, elapsedTime) {
       if (!level || !level.theme) return;
+
+      // Delegate Level 1 single-screen enchanted forest maze to its dedicated renderer
+      if (level.id === 1 && level.maze && this.level1Renderer) {
+        this.level1Renderer.render(this.ctx, level, elapsedTime);
+        return;
+      }
+
       const ctx = this.ctx;
       const theme = level.theme;
 
