@@ -1341,6 +1341,7 @@
         this.ui.hudFairyGems.forEach((gem) => {
           const id = Number(gem.getAttribute("data-fairy-id"));
           const match = this.activeFairies.find((f) => f.id === id);
+          gem.classList.toggle("is-hidden", !match);
           gem.classList.toggle("is-rescued", Boolean(match && match.rescued));
         });
       }

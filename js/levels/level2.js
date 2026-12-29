@@ -49,8 +49,8 @@
   FairyRescue.levelDefinitions.push({
     id: 2,
     name: "Crystal Cave",
-    subtitle: "Activate both rune switches to unlock the barriers and rescue all 3 cavern fairies",
-    fairyTarget: 3,
+    subtitle: "Activate both rune switches to unlock the barriers and rescue all 4 cavern fairies",
+    fairyTarget: 4,
     timeLimit: 110, // 1:50 countdown timer for the expanded multi-barrier puzzle
     energyConfig: {
       maxEnergy: 100,
@@ -209,6 +209,26 @@
           dress: "#c026d3",
           dressTrim: "#f5d0fe",
           hair: "#f0abfc",
+          skin: "#ffebd9"
+        }
+      },
+      {
+        id: 4,
+        name: "Aurora",
+        col: 13,
+        row: 7,
+        ...cellCenter(13, 7),
+        color: "#38bdf8",
+        wingColor: "#e0f2fe",
+        state: "trapped",
+        rescued: false,
+        palette: {
+          glow: "#38bdf8",
+          wingOuter: "#a5f3fc",
+          wingInner: "#f0f9ff",
+          dress: "#0284c7",
+          dressTrim: "#bae6fd",
+          hair: "#67e8f9",
           skin: "#ffebd9"
         }
       }

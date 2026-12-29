@@ -231,6 +231,13 @@ body {
   transform: scale(1.16);
 }
 
+.hud-gem.is-rescued[data-fairy-id="4"] {
+  background: #38bdf8;
+  border-color: #e0f2fe;
+  box-shadow: 0 0 9px #38bdf8;
+  transform: scale(1.16);
+}
+
 /* Score & Countdown Timer HUD feedback */
 .hud-pill--score {
   border-color: rgba(247, 201, 92, 0.42);
