@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Fairy Rescue - A fantasy HTML5 Canvas adventure across three enchanted realms." />
+  <title>Fairy Rescue</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Ambient decorative backdrop layer -->
+  <div class="page-backdrop" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="game-header">
+      <div class="title-group">
+        <span class="title-crest" aria-hidden="true">✦</span>
+        <h1 class="game-title">Fairy Rescue</h1>
+        <span class="title-crest" aria-hidden="true">✦</span>
+      </div>
+      <p class="game-subtitle">Three Enchanted Realms Await Your Light</p>
+    </header>
+
+    <!-- Main Game Stage -->
+    <main class="game-stage" aria-label="Fairy Rescue Game Screen">
+      <div class="canvas-frame">
+        <!-- In-Game HUD Bar (shown during gameplay) -->
+        <div id="gameHud" class="game-hud is-hidden" aria-live="polite">
+          <div class="hud-cluster">
+            <div class="hud-pill">
+              <span class="hud-label">Realm</span>
+              <span id="hudLevel" class="hud-value">1 / 3</span>
+            </div>
+            <div class="hud-pill hud-pill--name">
+              <span id="hudLevelName" class="hud-value">Enchanted Meadow</span>
+            </div>
+          </div>
+
+          <div class="hud-cluster">
+            <div class="hud-pill">
+              <span class="hud-label">Fairies</span>
+              <span id="hudFairies" class="hud-value">0 / 3</span>
+            </div>
+            <div class="hud-pill">
+              <span class="hud-label">Score</span>
+              <span id="hudScore" class="hud-value">0</span>
+            </div>
+            <button id="btnMenu" class="hud-btn" type="button" title="Return to Title Screen">
+              Menu
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary HTML5 Canvas -->
+        <canvas
+          id="gameCanvas"
+          width="960"
+          height="540"
+          tabindex="0"
+          aria-label="Fairy Rescue game canvas"
+        >
+          Your browser does not support the HTML5 Canvas element required to play Fairy Rescue.
+        </canvas>
+
+        <!-- Title / Realm Select Overlay -->
+        <section id="titleOverlay" class="screen-overlay" aria-label="Start Menu">
+          <div class="overlay-card">
+            <p class="overlay-eyebrow">Enchanted Adventure</p>
+            <h2 class="overlay-heading">Fairy Rescue</h2>
+            <p class="overlay-copy">
+              Journey through the Enchanted Meadow, Whispering Forest, and Starlight Castle to rescue the trapped fairies.
+            </p>
+
+            <div class="overlay-actions">
+              <button id="btnStart" class="btn-primary" type="button">
+                Begin Journey
+              </button>
+            </div>
+
+            <!-- Level Preview Selector (supports 3 levels) -->
+            <div class="level-picker" role="group" aria-label="Select starting level">
+              <button class="level-chip is-active" type="button" data-level-id="1">
+                <span class="level-chip__num">I</span>
+                <span class="level-chip__label">Enchanted Meadow</span>
+              </button>
+              <button class="level-chip" type="button" data-level-id="2">
+                <span class="level-chip__num">II</span>
+                <span class="level-chip__label">Whispering Forest</span>
+              </button>
+              <button class="level-chip" type="button" data-level-id="3">
+                <span class="level-chip__num">III</span>
+                <span class="level-chip__label">Starlight Castle</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Banner Overlay (briefly displayed when entering a level) -->
+        <div id="levelBanner" class="level-banner is-hidden" aria-live="polite">
+          <span id="bannerTag" class="level-banner__tag">Level 1</span>
+          <span id="bannerTitle" class="level-banner__title">Enchanted Meadow</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer Status -->
+    <footer class="game-footer">
+      <div id="statusBar" class="status-bar">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="statusText">Ready &middot; Select a realm or begin your journey</span>
+      </div>
+      <div class="controls-hint">
+        <span>Preview Switch: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span>
+        <span>Menu: <kbd>Esc</kbd></span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Ordered Scripts (compatible with both file:// and HTTP servers) -->
+  <script src="js/config.js"></script>
+  <script src="js/levels/level1.js"></script>
+  <script src="js/levels/level2.js"></script>
+  <script src="js/levels/level3.js"></script>
+  <script src="js/levels/index.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
