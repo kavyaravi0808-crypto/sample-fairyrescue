@@ -25,6 +25,14 @@
       this.score = 0;
       this.fairiesRescued = 0;
 
+      // Runtime fairy character state & movement input
+      this.keysDown = new Set();
+      this.player = null;
+      this.dustTrail = FairyRescue.FairySprite && FairyRescue.FairySprite.Trail
+        ? new FairyRescue.FairySprite.Trail(48)
+        : null;
+      this.dustEmitTimer = 0;
+
       this.elapsedTime = 0;
       this.lastTimestamp = 0;
       this.rafId = null;
@@ -32,6 +40,7 @@
 
       this._onResize = this._handleResize.bind(this);
       this._onKeyDown = this._handleKeyDown.bind(this);
+      this._onKeyUp = this._handleKeyUp.bind(this);
       this._loop = this._loop.bind(this);
     }
 
@@ -47,6 +56,7 @@
     _bindEvents() {
       window.addEventListener("resize", this._onResize);
       window.addEventListener("keydown", this._onKeyDown);
+      window.addEventListener("keyup", this._onKeyUp);
 
       // Play button -> always start and display Level 1
       if (this.ui.btnPlay) {
@@ -119,6 +129,15 @@
     }
 
     _handleKeyDown(event) {
+      const key = event.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(key)) {
+        if (this.state === this.states.PLAYING) {
+          event.preventDefault();
+        }
+        this.keysDown.add(key);
+        return;
+      }
+
       if (event.key === "Escape") {
         if (this.isInstructionsOpen) {
           this.audio.playClick();
@@ -140,6 +159,10 @@
       if (this.state === this.states.PLAYING && (event.key === "1" || event.key === "2" || event.key === "3")) {
         this.selectLevel(Number(event.key), true);
       }
+    }
+
+    _handleKeyUp(event) {
+      this.keysDown.delete(event.key.toLowerCase());
     }
 
     openInstructions() {
@@ -208,6 +231,11 @@
 
       this.currentLevel = level;
       this.fairiesRescued = 0;
+      this.keysDown.clear();
+      this._initPlayerForLevel(level);
+      if (this.dustTrail) {
+        this.dustTrail.clear();
+      }
 
       this._syncHud();
 
@@ -216,6 +244,97 @@
       }
 
       this._setStatus(`Level ${level.id} of ${this.levelManager.getCount()} · ${level.name}`);
+    }
+
+    _initPlayerForLevel(level) {
+      if (level.playerStart) {
+        this.player = {
+          ...level.playerStart,
+          palette: { ...level.playerStart.palette },
+          vx: 0,
+          vy: 0
+        };
+      } else {
+        this.player = null;
+      }
+    }
+
+    _isPositionWalkable(maze, x, y, radius) {
+      if (!maze) return true;
+      const ts = maze.tileSize;
+      const checks = [
+        [x - radius, y - radius],
+        [x + radius, y - radius],
+        [x - radius, y + radius],
+        [x + radius, y + radius]
+      ];
+      for (let i = 0; i < checks.length; i++) {
+        const col = Math.floor((checks[i][0] - maze.offsetX) / ts);
+        const row = Math.floor((checks[i][1] - maze.offsetY) / ts);
+        if (row < 0 || row >= maze.rows || col < 0 || col >= maze.cols) {
+          return false;
+        }
+        if (maze.grid[row][col] !== 0) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    _updatePlayer(dt) {
+      if (!this.player || !this.currentLevel || !this.currentLevel.maze) return;
+
+      let ix = 0;
+      let iy = 0;
+      if (this.keysDown.has("arrowleft") || this.keysDown.has("a")) ix -= 1;
+      if (this.keysDown.has("arrowright") || this.keysDown.has("d")) ix += 1;
+      if (this.keysDown.has("arrowup") || this.keysDown.has("w")) iy -= 1;
+      if (this.keysDown.has("arrowdown") || this.keysDown.has("s")) iy += 1;
+
+      if (ix !== 0 && iy !== 0) {
+        const inv = 1 / Math.SQRT2;
+        ix *= inv;
+        iy *= inv;
+      }
+
+      const speed = this.player.speed || 145;
+      const targetVx = ix * speed;
+      const targetVy = iy * speed;
+
+      // Smooth magical glide interpolation
+      const blend = Math.min(1, dt * 12);
+      this.player.vx += (targetVx - this.player.vx) * blend;
+      this.player.vy += (targetVy - this.player.vy) * blend;
+
+      const maze = this.currentLevel.maze;
+      const r = this.player.radius || 13;
+      const nextX = this.player.x + this.player.vx * dt;
+      const nextY = this.player.y + this.player.vy * dt;
+
+      if (this._isPositionWalkable(maze, nextX, this.player.y, r)) {
+        this.player.x = nextX;
+      } else {
+        this.player.vx = 0;
+      }
+
+      if (this._isPositionWalkable(maze, this.player.x, nextY, r)) {
+        this.player.y = nextY;
+      } else {
+        this.player.vy = 0;
+      }
+
+      // Emit glowing fairy-dust trail while gliding (and soft idle sparkles)
+      if (this.dustTrail) {
+        const moving = Math.hypot(this.player.vx, this.player.vy) > 12;
+        this.dustEmitTimer += dt;
+        const interval = moving ? 0.045 : 0.22;
+        if (this.dustEmitTimer >= interval) {
+          this.dustEmitTimer = 0;
+          const color = moving ? "#ffe680" : "#8ef9ff";
+          this.dustTrail.emit(this.player.x, this.player.y + 4, color, moving ? 2 : 1);
+        }
+        this.dustTrail.update(dt);
+      }
     }
 
     startGame(levelId) {
@@ -342,9 +461,8 @@
     update(dt) {
       this.renderer.update(dt);
 
-      // Gameplay update hooks for the active level will be invoked here
       if (this.state === this.states.PLAYING) {
-        // Placeholder: player physics, fairy rescue checks, obstacle updates
+        this._updatePlayer(dt);
       }
     }
 
@@ -354,12 +472,10 @@
         return;
       }
 
-      this.renderer.render(this.currentLevel, this.elapsedTime);
-
-      // Gameplay entity render hooks will layer above the level background
-      if (this.state === this.states.PLAYING) {
-        // Placeholder: draw platforms, fairies, player, obstacles, goal portal
-      }
+      this.renderer.render(this.currentLevel, this.elapsedTime, {
+        player: this.player,
+        dustTrail: this.dustTrail
+      });
     }
   }
 

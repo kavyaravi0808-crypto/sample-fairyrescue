@@ -85,10 +85,85 @@
     goalCell: { col: 14, row: 1 },
     spawn: cellCenter(1, 7),
     goal: cellCenter(14, 1),
+    playerStart: {
+      id: 0,
+      name: "Lyra",
+      ...cellCenter(1, 7),
+      radius: 13,
+      speed: 145,
+      color: "#67f0b6",
+      wingColor: "#e6fff7",
+      palette: {
+        glow: "#ffe680",
+        wingOuter: "#8ef9ff",
+        wingInner: "#ffffff",
+        dress: "#34d399",
+        dressTrim: "#fff5b8",
+        hair: "#fcd34d",
+        skin: "#ffebd9"
+      }
+    },
     fairies: [
-      { id: 1, name: "Sunbeam", col: 3, row: 2, ...cellCenter(3, 2), color: "#ffd166", wingColor: "#fff3b0", rescued: false },
-      { id: 2, name: "Dewdrop", col: 8, row: 4, ...cellCenter(8, 4), color: "#67e8f9", wingColor: "#e0f2fe", rescued: false },
-      { id: 3, name: "Blossom", col: 12, row: 2, ...cellCenter(12, 2), color: "#f472b6", wingColor: "#fce7f3", rescued: false }
+      {
+        id: 1,
+        name: "Sunbeam",
+        col: 3,
+        row: 2,
+        ...cellCenter(3, 2),
+        color: "#ffd166",
+        wingColor: "#fff3b0",
+        state: "trapped",
+        rescued: false,
+        palette: {
+          glow: "#ffd166",
+          wingOuter: "#ffe599",
+          wingInner: "#fffdf0",
+          dress: "#f59e0b",
+          dressTrim: "#fef08a",
+          hair: "#fbbf24",
+          skin: "#ffebd9"
+        }
+      },
+      {
+        id: 2,
+        name: "Dewdrop",
+        col: 8,
+        row: 4,
+        ...cellCenter(8, 4),
+        color: "#67e8f9",
+        wingColor: "#e0f2fe",
+        state: "trapped",
+        rescued: false,
+        palette: {
+          glow: "#67e8f9",
+          wingOuter: "#93c5fd",
+          wingInner: "#f0f9ff",
+          dress: "#06b6d4",
+          dressTrim: "#cffafe",
+          hair: "#38bdf8",
+          skin: "#ffebd9"
+        }
+      },
+      {
+        id: 3,
+        name: "Blossom",
+        col: 12,
+        row: 2,
+        ...cellCenter(12, 2),
+        color: "#f472b6",
+        wingColor: "#fce7f3",
+        state: "trapped",
+        rescued: false,
+        palette: {
+          glow: "#f472b6",
+          wingOuter: "#e879f9",
+          wingInner: "#fdf2f8",
+          dress: "#ec4899",
+          dressTrim: "#fbcfe8",
+          hair: "#f472b6",
+          skin: "#ffebd9"
+        }
+      }
     ],
     platforms: [],
     obstacles: []

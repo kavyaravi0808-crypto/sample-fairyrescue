@@ -159,12 +159,12 @@
       }
     }
 
-    render(level, elapsedTime) {
+    render(level, elapsedTime, runtime) {
       if (!level || !level.theme) return;
 
       // Delegate Level 1 single-screen enchanted forest maze to its dedicated renderer
       if (level.id === 1 && level.maze && this.level1Renderer) {
-        this.level1Renderer.render(this.ctx, level, elapsedTime);
+        this.level1Renderer.render(this.ctx, level, elapsedTime, runtime);
         return;
       }
 

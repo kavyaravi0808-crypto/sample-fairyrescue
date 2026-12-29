@@ -114,7 +114,7 @@
       return list;
     }
 
-    render(ctx, level, elapsedTime) {
+    render(ctx, level, elapsedTime, runtime) {
       const maze = level.maze;
       if (!maze) return;
 
@@ -145,13 +145,28 @@
       // 8. Maze obstacles row-by-row: colorful trees, mossy rune stones, magical plants
       this._drawMazeObjects(ctx, maze, elapsedTime);
 
-      // 9. Trapped fairies inside glowing crystal bubbles
+      // 9. Trapped fairies inside glowing crystal bubbles (drawn with 2D FairySprite)
       this._drawFairies(ctx, level.fairies || [], elapsedTime);
 
-      // 10. Colorful outer framing trees & animated growing vines
+      // 10. Hero Fairy dust trail & animated Hero Fairy character
+      if (runtime && runtime.dustTrail) {
+        runtime.dustTrail.render(ctx);
+      }
+      const hero = (runtime && runtime.player) || level.playerStart;
+      if (hero && FairyRescue.FairySprite) {
+        FairyRescue.FairySprite.draw(ctx, hero, elapsedTime, {
+          role: "hero",
+          vx: hero.vx || 0,
+          vy: hero.vy || 0,
+          scale: 1.06,
+          label: "HERO"
+        });
+      }
+
+      // 11. Colorful outer framing trees & animated growing vines
       this._drawBorderDecor(ctx, elapsedTime);
 
-      // 11. Atmospheric drifting mist, floating fireflies & edge vignette
+      // 12. Atmospheric drifting mist, floating fireflies & edge vignette
       this._drawMistWisps(ctx, elapsedTime);
       this._drawFireflies(ctx, elapsedTime);
       this._drawVignette(ctx);
@@ -625,7 +640,7 @@
       ctx.arc(0, 0, 15, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Tiny inner compass star
+      // Subtle inner compass star marks the starting clearing
       ctx.fillStyle = "#fffdf0";
       ctx.beginPath();
       for (let i = 0; i < 8; i++) {
@@ -636,12 +651,6 @@
       }
       ctx.closePath();
       ctx.fill();
-
-      // Crisp micro label
-      ctx.font = "700 8px 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#fff6cc";
-      ctx.fillText("START", 0, 24);
       ctx.restore();
     }
 
@@ -702,68 +711,16 @@
     }
 
     _drawFairies(ctx, fairies, elapsedTime) {
-      fairies.forEach((f, idx) => {
-        if (f.rescued) return;
-        const bob = Math.sin(elapsedTime * 2.8 + idx * 1.9) * 3.5;
-        const flap = Math.sin(elapsedTime * 16 + idx * 1.3) * 0.35 + 0.78;
-        const x = f.x;
-        const y = f.y + bob;
+      if (!FairyRescue.FairySprite) return;
 
-        ctx.save();
-        ctx.translate(x, y);
-
-        // Luminous fairy aura
-        const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
-        glow.addColorStop(0, f.color);
-        glow.addColorStop(1, "rgba(255,255,255,0)");
-        ctx.globalAlpha = 0.65;
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(0, 0, 24, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Fluttering translucent wings
-        ctx.globalAlpha = 0.88;
-        ctx.fillStyle = f.wingColor;
-
-        ctx.save();
-        ctx.rotate(-0.3 * flap);
-        ctx.beginPath();
-        ctx.ellipse(-8, -2, 8.5, 4.4 * flap, -0.35, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        ctx.save();
-        ctx.rotate(0.3 * flap);
-        ctx.beginPath();
-        ctx.ellipse(8, -2, 8.5, 4.4 * flap, 0.35, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        // Fairy luminous body core
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = "#ffffff";
-        ctx.shadowColor = f.color;
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.arc(0, 0, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-
-        // Shimmering crystal bubble ring around trapped fairy
-        ctx.strokeStyle = "rgba(235, 252, 255, 0.68)";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(0, 0, 15, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Specular glint on bubble
-        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-        ctx.beginPath();
-        ctx.arc(-6, -6, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
+      fairies.forEach((f) => {
+        const role = f.rescued ? "rescued" : "trapped";
+        FairyRescue.FairySprite.draw(ctx, f, elapsedTime, {
+          role,
+          scale: 0.96,
+          showLabel: true,
+          label: f.name
+        });
       });
     }
 
