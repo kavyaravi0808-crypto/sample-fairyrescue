@@ -52,6 +52,10 @@
     subtitle: "Activate both rune switches to unlock the barriers and rescue all 3 cavern fairies",
     fairyTarget: 3,
     timeLimit: 110, // 1:50 countdown timer for the expanded multi-barrier puzzle
+    energyConfig: {
+      maxEnergy: 100,
+      switchCost: 40
+    },
     scoreConfig: {
       fairyPoints: 120,
       switchPoints: 75,

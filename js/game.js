@@ -28,6 +28,9 @@
       this.timeRemaining = 90;
       this.lastTickSecond = 90;
       this.timeBonusEarned = 0;
+      this.maxEnergy = 0;
+      this.energy = 0;
+      this.switchEnergyCost = 0;
       this.victoryPending = false;
       this.victoryTimerId = null;
       this.scorePulseTimerId = null;
@@ -371,6 +374,15 @@
       this.timeLimit = typeof level.timeLimit === "number" ? level.timeLimit : 0;
       this.timeRemaining = this.timeLimit;
       this.lastTickSecond = Math.ceil(this.timeRemaining);
+      if (level.energyConfig) {
+        this.maxEnergy = level.energyConfig.maxEnergy || 100;
+        this.energy = this.maxEnergy;
+        this.switchEnergyCost = level.energyConfig.switchCost || 40;
+      } else {
+        this.maxEnergy = 0;
+        this.energy = 0;
+        this.switchEnergyCost = 0;
+      }
       this.rescuedOrder = [];
       this.heroHistory = [];
       this.barrierEffects = {
@@ -935,6 +947,18 @@
 
     _activateSwitch(sw) {
       if (!sw || sw.activated) return false;
+
+      // Enforce limited magical energy resource when configured on the level
+      if (this.maxEnergy > 0 && this.switchEnergyCost > 0) {
+        if (this.energy < this.switchEnergyCost) {
+          this.audio.playBarrierBump(true);
+          this._setStatus(`Not enough Magical Energy (${this.energy}/${this.switchEnergyCost} needed)! Press [R] to restart.`);
+          return false;
+        }
+        this.energy = Math.max(0, this.energy - this.switchEnergyCost);
+        this._syncEnergyHud();
+      }
+
       sw.activated = true;
       sw.inRange = false;
       const swPoints = (this.currentLevel.scoreConfig && this.currentLevel.scoreConfig.switchPoints) || 50;
@@ -1212,6 +1236,25 @@
         this.ui.hudScore.textContent = String(this.score);
       }
       this._syncTimerHud();
+      this._syncEnergyHud();
+    }
+
+    _syncEnergyHud() {
+      const hasEnergy = this.maxEnergy > 0;
+      if (this.ui.hudEnergyPill) {
+        this.ui.hudEnergyPill.classList.toggle("is-hidden", !hasEnergy);
+        if (hasEnergy) {
+          this.ui.hudEnergyPill.classList.toggle("is-low", this.energy >= this.switchEnergyCost && this.energy <= this.maxEnergy * 0.4);
+          this.ui.hudEnergyPill.classList.toggle("is-empty", this.energy < this.switchEnergyCost);
+        }
+      }
+      if (this.ui.hudEnergy && hasEnergy) {
+        this.ui.hudEnergy.textContent = String(this.energy);
+      }
+      if (this.ui.hudEnergyFill && hasEnergy) {
+        const pct = Math.max(0, Math.min(100, (this.energy / this.maxEnergy) * 100));
+        this.ui.hudEnergyFill.style.width = `${pct}%`;
+      }
     }
 
     _showLevelBanner(level) {
