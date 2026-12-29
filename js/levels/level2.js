@@ -214,6 +214,53 @@
       }
     ],
     platforms: [],
+    // Dynamic Crystal Cave obstacles (fair timing, clear visual rhythm)
+    movingStones: [
+      {
+        id: "stone1",
+        fromX: cellCenter(1, 5).x,
+        fromY: cellCenter(1, 5).y,
+        toX: cellCenter(5, 5).x,
+        toY: cellCenter(5, 5).y,
+        speed: 0.36, // calm cycle speed
+        radius: 14,
+        phase: 0.0,
+        color: "#818cf8"
+      },
+      {
+        id: "stone2",
+        fromX: cellCenter(6, 3).x,
+        fromY: cellCenter(6, 3).y,
+        toX: cellCenter(9, 3).x,
+        toY: cellCenter(9, 3).y,
+        speed: 0.42,
+        radius: 14,
+        phase: 1.5,
+        color: "#e879f9"
+      }
+    ],
+    tempBarriers: [
+      {
+        id: "temp1",
+        col: 3,
+        row: 5,
+        ...cellCenter(3, 5),
+        openDuration: 2.6,
+        closedDuration: 1.9,
+        phase: 0.0,
+        color: "#38bdf8"
+      },
+      {
+        id: "temp2",
+        col: 11,
+        row: 3,
+        ...cellCenter(11, 3),
+        openDuration: 2.6,
+        closedDuration: 1.9,
+        phase: 1.8,
+        color: "#c084fc"
+      }
+    ],
     obstacles: []
   });
 })(window);

@@ -106,6 +106,8 @@
         : (level.runeSwitches || (level.runeSwitch ? [level.runeSwitch] : []));
       const barrierEffects = (runtime && runtime.barrierEffects) || null;
       const barrierUnlockEffects = (runtime && runtime.barrierUnlockEffects) || [];
+      const movingStones = (runtime && runtime.movingStones) || [];
+      const tempBarriers = (runtime && runtime.tempBarriers) || [];
       const rescueAnimations = (runtime && runtime.rescueAnimations) || [];
       const exitOpen = rescuedCount >= totalFairies;
 
@@ -149,6 +151,14 @@
 
       // 9. Cave walls, magical stones, glowing crystals, and arcane barriers
       this._drawMazeObjects(ctx, maze, activeGrid, elapsedTime, rescuedCount, totalFairies, barrierEffects);
+
+      // 9a. Temporary cycling energy barriers & moving magical stones
+      if (tempBarriers.length) {
+        this._drawTempBarriers(ctx, tempBarriers, elapsedTime);
+      }
+      if (movingStones.length) {
+        this._drawMovingStones(ctx, movingStones, elapsedTime);
+      }
 
       // 9b. Expanding ripple rings on touched magical barriers + unlock energy beams
       if (barrierEffects && barrierEffects.ripples && barrierEffects.ripples.length) {
@@ -617,6 +627,104 @@
       });
 
       ctx.restore();
+    }
+
+    _drawTempBarriers(ctx, tempBarriers, elapsedTime) {
+      tempBarriers.forEach((tb) => {
+        const half = 20;
+        ctx.save();
+        ctx.translate(tb.x, tb.y);
+
+        if (tb.active) {
+          // Blocked pulsing translucent energy wall
+          const flicker = tb.warning ? 0.5 + 0.5 * Math.sin(elapsedTime * 18) : 1;
+          ctx.fillStyle = tb.color || "#38bdf8";
+          ctx.globalAlpha = 0.28 * flicker;
+          this._roundRect(ctx, -half, -half, half * 2, half * 2, 8);
+          ctx.fill();
+
+          ctx.strokeStyle = tb.warning ? "#fef08a" : (tb.color || "#38bdf8");
+          ctx.shadowColor = tb.color || "#38bdf8";
+          ctx.shadowBlur = 10;
+          ctx.globalAlpha = 0.85 * flicker;
+          ctx.lineWidth = 2.2;
+          this._roundRect(ctx, -half + 1, -half + 1, half * 2 - 2, half * 2 - 2, 8);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(-half + 6, -6);
+          ctx.lineTo(half - 6, -6);
+          ctx.moveTo(-half + 6, 6);
+          ctx.lineTo(half - 6, 6);
+          ctx.stroke();
+        } else {
+          // Open safe passage outline with subtle warning pulse before closing
+          ctx.strokeStyle = tb.warning ? "#fde68a" : (tb.color || "#38bdf8");
+          ctx.globalAlpha = tb.warning ? 0.72 : 0.28;
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([4, 4]);
+          this._roundRect(ctx, -half, -half, half * 2, half * 2, 8);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      });
+    }
+
+    _drawMovingStones(ctx, stones, elapsedTime) {
+      stones.forEach((st) => {
+        // Draw subtle patrol path guide so players can read the route fairly
+        ctx.save();
+        ctx.strokeStyle = st.color || "#818cf8";
+        ctx.globalAlpha = 0.2;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 8]);
+        ctx.beginPath();
+        ctx.moveTo(st.fromX, st.fromY);
+        ctx.lineTo(st.toX, st.toY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Draw glowing moving magical stone
+        const r = st.radius || 14;
+        ctx.save();
+        ctx.translate(st.x, st.y);
+
+        const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 1.8);
+        glow.addColorStop(0, st.color || "#818cf8");
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.globalAlpha = 0.45;
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        ctx.rotate(elapsedTime * 1.4);
+        ctx.fillStyle = "#312e81";
+        ctx.strokeStyle = st.color || "#c4b5fd";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2;
+          const px = Math.cos(ang) * r;
+          const py = Math.sin(ang) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = st.color || "#c4b5fd";
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
     }
 
     _drawUnlockedArchway(ctx, target, color, elapsedTime) {

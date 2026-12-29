@@ -42,6 +42,8 @@
       this.activeFairies = [];
       this.runeSwitch = null;
       this.runeSwitches = [];
+      this.movingStones = [];
+      this.tempBarriers = [];
       this.exitBarrierOpened = false;
       this.rescuedOrder = [];
       this.heroHistory = [];
@@ -577,6 +579,18 @@
       } else {
         this.player = null;
       }
+
+      this.movingStones = (level.movingStones || []).map((st) => ({
+        ...st,
+        x: st.fromX,
+        y: st.fromY
+      }));
+      this.tempBarriers = (level.tempBarriers || []).map((tb) => ({
+        ...tb,
+        active: false,
+        warning: false,
+        progress: 0
+      }));
     }
 
     /**
@@ -584,6 +598,75 @@
      * Distinguishes magical barriers (tile 4 = Exit Seal, tile 5 = Rune Gate) and
      * computes exact contact point + surface normal for visual feedback.
      */
+    _updateDynamicObstacles() {
+      const t = this.elapsedTime;
+
+      // 1. Move patrolling magical stones smoothly back and forth
+      for (let i = 0; i < this.movingStones.length; i++) {
+        const st = this.movingStones[i];
+        const s = 0.5 + 0.5 * Math.sin(t * st.speed * Math.PI + (st.phase || 0));
+        st.x = st.fromX + (st.toX - st.fromX) * s;
+        st.y = st.fromY + (st.toY - st.fromY) * s;
+      }
+
+      // 2. Cycle temporary barriers between OPEN (passable) and ACTIVE (blocked)
+      for (let i = 0; i < this.tempBarriers.length; i++) {
+        const tb = this.tempBarriers[i];
+        const cycle = tb.openDuration + tb.closedDuration;
+        const pos = (t + (tb.phase || 0)) % cycle;
+        tb.active = pos >= tb.openDuration;
+        if (tb.active) {
+          tb.progress = (pos - tb.openDuration) / tb.closedDuration;
+          tb.warning = tb.closedDuration - (pos - tb.openDuration) < 0.65;
+        } else {
+          tb.progress = pos / tb.openDuration;
+          tb.warning = tb.openDuration - pos < 0.65;
+        }
+      }
+    }
+
+    _checkDynamicObstacleCollisions() {
+      if (!this.player) return;
+      const pr = this.player.radius || 12;
+
+      // Check Moving Magical Stones -> gentle safe knockback + glow
+      for (let i = 0; i < this.movingStones.length; i++) {
+        const st = this.movingStones[i];
+        const dx = this.player.x - st.x;
+        const dy = this.player.y - st.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = pr + st.radius;
+        if (dist < minDist) {
+          const nx = dist > 0.001 ? dx / dist : 1;
+          const ny = dist > 0.001 ? dy / dist : 0;
+          const push = (minDist - dist) + 2;
+          const maze = this.currentLevel && this.currentLevel.maze;
+          if (!this._inspectCollision(maze, this.player.x + nx * push, this.player.y + ny * push, pr).blocked) {
+            this.player.x += nx * push;
+            this.player.y += ny * push;
+          }
+          this.player.vx *= -0.35;
+          this.player.vy *= -0.35;
+          this.player.bumpGlow = 1.0;
+          this.player.bumpColor = st.color || "#818cf8";
+          if (this.elapsedTime - this.barrierEffects.lastBumpAt >= 0.28) {
+            this.barrierEffects.lastBumpAt = this.elapsedTime;
+            this.barrierEffects.ripples.push({
+              x: st.x + nx * st.radius,
+              y: st.y + ny * st.radius,
+              radius: 5,
+              maxRadius: 30,
+              life: 0.36,
+              maxLife: 0.36,
+              color: st.color || "#818cf8"
+            });
+            this.audio.playBarrierBump(false);
+            this._setStatus("Watch the moving magical stone and glide past safely!");
+          }
+        }
+      }
+    }
+
     _inspectCollision(maze, x, y, radius) {
       if (!maze) {
         const out =
@@ -646,6 +729,34 @@
               solidHit = info;
             }
           }
+        }
+      }
+
+      // Check active Temporary Barriers (tile-sized energy gates)
+      const halfTs = ts * 0.44;
+      for (let i = 0; i < this.tempBarriers.length; i++) {
+        const tb = this.tempBarriers[i];
+        if (!tb.active) continue;
+        const rx = tb.x - halfTs;
+        const ry = tb.y - halfTs;
+        const closestX = Math.max(rx, Math.min(x, rx + halfTs * 2));
+        const closestY = Math.max(ry, Math.min(y, ry + halfTs * 2));
+        const dx = x - closestX;
+        const dy = y - closestY;
+        const distSq = dx * dx + dy * dy;
+        if (distSq < radius * radius) {
+          const dist = Math.sqrt(distSq) || 0.001;
+          return {
+            blocked: true,
+            tile: 7,
+            col: tb.col,
+            row: tb.row,
+            isBarrier: true,
+            contactX: closestX,
+            contactY: closestY,
+            nx: dx / dist,
+            ny: dy / dist
+          };
         }
       }
 
@@ -861,7 +972,8 @@
         }
       }
 
-      // Check puzzle interactions: Rune Switch, Fairy Rescue, Exit Seal, & Portal
+      // Check puzzle interactions & moving stone collisions
+      this._checkDynamicObstacleCollisions();
       this._checkPuzzleInteractions(dt);
 
       // Emit glowing fairy-dust trail while gliding (and soft idle sparkles)
@@ -1325,6 +1437,7 @@
 
       if (this.state === this.states.PLAYING) {
         this._updateTimer(dt);
+        this._updateDynamicObstacles();
         this._updatePlayer(dt);
       } else if (
         (this.state === this.states.LEVEL_COMPLETE || this.state === this.states.GAME_OVER) &&
@@ -1349,6 +1462,8 @@
         runeSwitches: this.runeSwitches,
         barrierEffects: this.barrierEffects,
         barrierUnlockEffects: this.barrierUnlockEffects,
+        movingStones: this.movingStones,
+        tempBarriers: this.tempBarriers,
         rescueAnimations: this.rescueAnimations
       });
     }
