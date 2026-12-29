@@ -48,6 +48,7 @@
       completeTimeLeft: document.getElementById("completeTimeLeft"),
       completeTimeBonus: document.getElementById("completeTimeBonus"),
       completeScore: document.getElementById("completeScore"),
+      btnNextLevel: document.getElementById("btnNextLevel"),
       btnPlayAgain: document.getElementById("btnPlayAgain"),
       btnCompleteMenu: document.getElementById("btnCompleteMenu"),
       gameOverOverlay: document.getElementById("gameOverOverlay"),

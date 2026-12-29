@@ -107,7 +107,13 @@
         });
       }
 
-      // Level Complete actions
+      // Level Complete / Victory actions
+      if (this.ui.btnNextLevel) {
+        this.ui.btnNextLevel.addEventListener("click", () => {
+          this.audio.playClick();
+          this.goToNextLevel();
+        });
+      }
       if (this.ui.btnPlayAgain) {
         this.ui.btnPlayAgain.addEventListener("click", () => {
           this.audio.playClick();
@@ -161,12 +167,17 @@
         });
       }
 
-      // Soft magical hover chime for main menu buttons
+      // Soft magical hover chime for menu and end-screen buttons
       const hoverTargets = [
         this.ui.btnPlay,
         this.ui.btnInstructions,
         this.ui.btnSound,
-        this.ui.btnCloseInstructions
+        this.ui.btnCloseInstructions,
+        this.ui.btnNextLevel,
+        this.ui.btnPlayAgain,
+        this.ui.btnCompleteMenu,
+        this.ui.btnRetry,
+        this.ui.btnGameOverMenu
       ].filter(Boolean);
 
       hoverTargets.forEach((btn) => {
@@ -208,10 +219,17 @@
         return;
       }
 
-      if (
-        (this.state === this.states.LEVEL_COMPLETE || this.state === this.states.GAME_OVER) &&
-        event.key === "Enter"
-      ) {
+      if (this.state === this.states.LEVEL_COMPLETE && event.key === "Enter") {
+        const nextLevel = this.levelManager.getNext(this.currentLevel.id);
+        if (nextLevel) {
+          this.goToNextLevel();
+        } else {
+          this.startGame(this.currentLevel.id);
+        }
+        return;
+      }
+
+      if (this.state === this.states.GAME_OVER && event.key === "Enter") {
         this.startGame(this.currentLevel.id);
         return;
       }
@@ -342,7 +360,7 @@
       this.exitBarrierOpened = false;
       this.victoryPending = false;
       this.timeBonusEarned = 0;
-      this.timeLimit = level.timeLimit || 90;
+      this.timeLimit = typeof level.timeLimit === "number" ? level.timeLimit : 0;
       this.timeRemaining = this.timeLimit;
       this.lastTickSecond = Math.ceil(this.timeRemaining);
       this.rescuedOrder = [];
@@ -367,9 +385,38 @@
 
       if (level.id === 1 && level.runeSwitch) {
         this._setStatus(`Unlock the Rune Switch & rescue all ${level.fairyTarget} fairies before ${this._formatTime(this.timeLimit)} runs out!`);
+      } else if (!level.maze) {
+        this._setStatus(`Level ${level.id}: ${level.name} preview — Press 1 or Menu to replay Level 1`);
       } else {
         this._setStatus(`Level ${level.id} of ${this.levelManager.getCount()} · ${level.name}`);
       }
+    }
+
+    goToNextLevel() {
+      const next = this.levelManager.getNext(this.currentLevel.id);
+      if (!next) {
+        this.returnToTitle();
+        return;
+      }
+      this.state = this.states.PLAYING;
+      if (this.ui.completeOverlay) {
+        this.ui.completeOverlay.classList.add("is-hidden");
+      }
+      if (this.ui.gameOverOverlay) {
+        this.ui.gameOverOverlay.classList.add("is-hidden");
+      }
+      if (this.ui.titleOverlay) {
+        this.ui.titleOverlay.classList.add("is-hidden");
+      }
+      if (this.ui.gameHud) {
+        this.ui.gameHud.classList.remove("is-hidden");
+      }
+      if (this.ui.controlsHud) {
+        this.ui.controlsHud.classList.toggle("is-hidden", !next.maze);
+      }
+      this.audio.playStartGame();
+      this.selectLevel(next.id, true);
+      this.canvas.focus();
     }
 
     _clearVictoryTimer() {
@@ -426,13 +473,14 @@
     }
 
     _syncTimerHud() {
+      const hasTimer = this.timeLimit > 0;
       const wholeSec = Math.ceil(this.timeRemaining);
       if (this.ui.hudTimer) {
-        this.ui.hudTimer.textContent = this._formatTime(wholeSec);
+        this.ui.hudTimer.textContent = hasTimer ? this._formatTime(wholeSec) : "—";
       }
       if (this.ui.hudTimerPill) {
-        this.ui.hudTimerPill.classList.toggle("is-warning", wholeSec > 10 && wholeSec <= 25);
-        this.ui.hudTimerPill.classList.toggle("is-danger", wholeSec > 0 && wholeSec <= 10);
+        this.ui.hudTimerPill.classList.toggle("is-warning", hasTimer && wholeSec > 10 && wholeSec <= 25);
+        this.ui.hudTimerPill.classList.toggle("is-danger", hasTimer && wholeSec > 0 && wholeSec <= 10);
       }
     }
 
@@ -989,10 +1037,14 @@
       if (this.ui.completeTimeBonus) {
         this.ui.completeTimeBonus.textContent = `+${timeBonus}`;
       }
+      if (this.ui.btnNextLevel) {
+        const nextLevel = this.levelManager.getNext(this.currentLevel.id);
+        this.ui.btnNextLevel.classList.toggle("is-hidden", !nextLevel);
+      }
       if (this.ui.completeOverlay) {
         this.ui.completeOverlay.classList.remove("is-hidden");
       }
-      this._setStatus(`Level ${this.currentLevel.id} Complete! Final Score: ${this.score} (+${timeBonus} time bonus)`);
+      this._setStatus(`Victory! Level ${this.currentLevel.id} Complete · Final Score: ${this.score} (+${timeBonus} time bonus)`);
     }
 
     startGame(levelId) {

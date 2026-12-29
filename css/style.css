@@ -733,8 +733,94 @@ body {
 }
 
 .complete-card {
-  max-width: 540px;
+  max-width: 580px;
 }
+
+/* Celebratory Victory Screen */
+.victory-overlay {
+  overflow: hidden;
+}
+
+.victory-card {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(155deg, rgba(16, 40, 56, 0.94) 0%, rgba(30, 18, 58, 0.94) 100%);
+  border-color: #ffe680;
+  box-shadow:
+    0 24px 64px rgba(2, 6, 20, 0.8),
+    0 0 46px rgba(255, 224, 130, 0.3),
+    0 0 80px rgba(94, 242, 200, 0.18);
+}
+
+.victory-stars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.v-star {
+  font-size: 1.5rem;
+  display: inline-block;
+  animation: floatGentle 2.8s ease-in-out infinite;
+}
+
+.v-star--center {
+  font-size: 2.15rem;
+  animation-delay: 0.3s;
+}
+
+.v-star--gold {
+  color: #ffd166;
+  text-shadow: 0 0 14px #ffd166;
+}
+
+.v-star--cyan {
+  color: #7ef9ff;
+  text-shadow: 0 0 16px #7ef9ff;
+}
+
+.v-star--rose {
+  color: #f9a8d4;
+  text-shadow: 0 0 14px #f9a8d4;
+  animation-delay: 0.6s;
+}
+
+.victory-eyebrow {
+  color: #6ee7b7;
+  text-shadow: 0 0 12px rgba(110, 231, 183, 0.72);
+}
+
+.victory-title {
+  background: linear-gradient(90deg, #fff7cc 0%, #ffd166 32%, #ffffff 50%, #7ef9ff 72%, #f9a8d4 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(255, 224, 130, 0.55));
+  animation: titleShimmer 5s linear infinite;
+}
+
+.victory-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.v-spark {
+  position: absolute;
+  font-size: 1.1rem;
+  animation: victorySparkle 3.2s ease-in-out infinite;
+}
+
+.v-spark--1 { top: 14%; left: 12%; color: #ffd166; animation-delay: 0s; }
+.v-spark--2 { top: 18%; right: 14%; color: #7ef9ff; animation-delay: 0.5s; }
+.v-spark--3 { top: 76%; left: 16%; color: #f9a8d4; animation-delay: 1.0s; }
+.v-spark--4 { top: 72%; right: 12%; color: #6ee7b7; animation-delay: 1.5s; }
+.v-spark--5 { top: 44%; left: 8%; color: #fff7cc; animation-delay: 2.0s; }
+.v-spark--6 { top: 40%; right: 8%; color: #e0c3ff; animation-delay: 2.4s; }
 
 .stat-pill--gold {
   border-color: var(--border-gold);
@@ -1021,6 +1107,18 @@ kbd {
   50% {
     box-shadow: 0 0 22px rgba(251, 113, 133, 0.78);
     transform: scale(1.05);
+  }
+}
+
+@keyframes victorySparkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0) scale(0.85) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.25) rotate(18deg);
   }
 }
 
