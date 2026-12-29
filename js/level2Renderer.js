@@ -101,11 +101,12 @@
       const fairies = (runtime && runtime.fairies) || level.fairies || [];
       const rescuedCount = fairies.filter((f) => f.rescued).length;
       const totalFairies = fairies.length || level.fairyTarget || 3;
-      const runeSwitch = (runtime && runtime.runeSwitch) || level.runeSwitch;
+      const runeSwitches = (runtime && runtime.runeSwitches && runtime.runeSwitches.length)
+        ? runtime.runeSwitches
+        : (level.runeSwitches || (level.runeSwitch ? [level.runeSwitch] : []));
       const barrierEffects = (runtime && runtime.barrierEffects) || null;
       const rescueAnimations = (runtime && runtime.rescueAnimations) || [];
       const exitOpen = rescuedCount >= totalFairies;
-      const gateOpen = runeSwitch ? runeSwitch.activated : true;
 
       ctx.clearRect(0, 0, this.width, this.height);
 
@@ -121,15 +122,19 @@
       // 4. Underground slate/violet walkable paths & glowing pebbles
       this._drawFloor(ctx, maze, activeGrid, elapsedTime);
 
-      // 5. Subtle puzzle link between Rune Switch & Crystal Barrier (while locked)
-      if (runeSwitch && !gateOpen) {
-        this._drawSwitchLink(ctx, runeSwitch, elapsedTime);
-      }
+      // 5. Subtle puzzle links between Rune Switches & matching Barriers (while locked)
+      runeSwitches.forEach((sw) => {
+        if (sw && !sw.activated) {
+          this._drawSwitchLink(ctx, sw, elapsedTime);
+        }
+      });
 
-      // 6. Rune Pressure Switch medallion
-      if (runeSwitch) {
-        this._drawRuneSwitch(ctx, runeSwitch, elapsedTime);
-      }
+      // 6. Rune Pressure Switch medallions
+      runeSwitches.forEach((sw) => {
+        if (sw) {
+          this._drawRuneSwitch(ctx, sw, elapsedTime);
+        }
+      });
 
       // 7. Start cavern pedestal & Exit Starlight Portal
       this._drawStartMarker(ctx, level.spawn, elapsedTime);
@@ -304,8 +309,12 @@
               ctx.fill();
               ctx.globalAlpha = 1;
             }
-          } else if (tile === 4 || tile === 5) {
-            ctx.fillStyle = tile === 5 ? "rgba(96, 165, 250, 0.2)" : "rgba(217, 70, 239, 0.2)";
+          } else if (tile === 4 || tile === 5 || tile === 6) {
+            ctx.fillStyle = tile === 5
+              ? "rgba(96, 165, 250, 0.2)"
+              : tile === 6
+                ? "rgba(232, 121, 249, 0.2)"
+                : "rgba(217, 70, 239, 0.2)";
             this._roundRect(ctx, tx + 2, ty + 2, ts - 4, ts - 4, 8);
             ctx.fill();
           } else {
@@ -410,7 +419,7 @@
       for (let r = 0; r < maze.rows; r++) {
         for (let c = 0; c < maze.cols; c++) {
           const t = activeGrid[r][c];
-          if (t === 0 || t === 4 || t === 5) continue;
+          if (t === 0 || t === 4 || t === 5 || t === 6) continue;
           const cx = maze.offsetX + c * ts + ts / 2;
           const cy = maze.offsetY + r * ts + ts / 2 + 5;
           ctx.beginPath();
@@ -442,7 +451,9 @@
           } else if (tile === 4) {
             this._drawExitBarrier(ctx, cx, cy, ts, elapsedTime, rescuedCount, totalFairies, tileGlow[`${c},${r}`] || 0);
           } else if (tile === 5) {
-            this._drawRuneBarrier(ctx, cx, cy, ts, elapsedTime, tileGlow[`${c},${r}`] || 0);
+            this._drawRuneBarrier(ctx, cx, cy, ts, elapsedTime, tileGlow[`${c},${r}`] || 0, "#60a5fa", "#bfdbfe", "#1e3a8a");
+          } else if (tile === 6) {
+            this._drawRuneBarrier(ctx, cx, cy, ts, elapsedTime, tileGlow[`${c},${r}`] || 0, "#e879f9", "#f5d0fe", "#4a044e");
           }
         }
       }
@@ -620,8 +631,11 @@
       ctx.restore();
     }
 
-    _drawRuneBarrier(ctx, cx, cy, ts, elapsedTime, flare) {
+    _drawRuneBarrier(ctx, cx, cy, ts, elapsedTime, flare, mainColor, lightColor, darkColor) {
       const f = flare || 0;
+      const mc = mainColor || "#60a5fa";
+      const lc = lightColor || "#bfdbfe";
+      const dc = darkColor || "#1e3a8a";
       const pulse = 0.72 + 0.28 * Math.sin(elapsedTime * 4.2);
       const shake = f > 0 ? Math.sin(elapsedTime * 55) * f * 2.2 : 0;
       const half = ts * 0.46;
@@ -631,31 +645,32 @@
 
       if (f > 0.02) {
         const hitAura = ctx.createRadialGradient(0, 0, 6, 0, 0, half * 1.6);
-        hitAura.addColorStop(0, `rgba(147, 197, 253, ${0.55 * f})`);
-        hitAura.addColorStop(1, "rgba(96, 165, 250, 0)");
+        hitAura.addColorStop(0, lc);
+        hitAura.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.globalAlpha = 0.55 * f;
         ctx.fillStyle = hitAura;
         ctx.beginPath();
         ctx.arc(0, 0, half * 1.6, 0, Math.PI * 2);
         ctx.fill();
+        ctx.globalAlpha = 1;
       }
 
-      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, half * 1.15);
-      grad.addColorStop(0, `rgba(96, 165, 250, ${Math.min(0.9, 0.45 * pulse + f * 0.4)})`);
-      grad.addColorStop(1, "rgba(30, 58, 138, 0.2)");
-      ctx.fillStyle = grad;
+      ctx.fillStyle = dc;
+      ctx.globalAlpha = Math.min(0.85, 0.35 + pulse * 0.2 + f * 0.3);
       this._roundRect(ctx, -half, -half, half * 2, half * 2, 10);
       ctx.fill();
+      ctx.globalAlpha = 1;
 
-      ctx.fillStyle = "#1e3a8a";
-      ctx.strokeStyle = f > 0.1 ? "#ffffff" : "#93c5fd";
+      ctx.fillStyle = dc;
+      ctx.strokeStyle = f > 0.1 ? "#ffffff" : lc;
       ctx.lineWidth = 1.6 + f * 0.8;
       ctx.fillRect(-half + 1, -half + 3, 7, half * 2 - 6);
       ctx.strokeRect(-half + 1, -half + 3, 7, half * 2 - 6);
       ctx.fillRect(half - 8, -half + 3, 7, half * 2 - 6);
       ctx.strokeRect(half - 8, -half + 3, 7, half * 2 - 6);
 
-      ctx.strokeStyle = f > 0.2 ? "#ffffff" : "#bfdbfe";
-      ctx.shadowColor = "#60a5fa";
+      ctx.strokeStyle = f > 0.2 ? "#ffffff" : lc;
+      ctx.shadowColor = mc;
       ctx.shadowBlur = 10 + f * 14;
       ctx.lineWidth = 2.2 + f * 1.1;
       for (let i = -1; i <= 1; i++) {
@@ -667,8 +682,8 @@
       }
       ctx.shadowBlur = 0;
 
-      ctx.fillStyle = "#172554";
-      ctx.strokeStyle = "#dbeafe";
+      ctx.fillStyle = dc;
+      ctx.strokeStyle = lc;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(0, -9);
@@ -679,7 +694,7 @@
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = f > 0.2 ? "#ffffff" : "#60a5fa";
+      ctx.fillStyle = f > 0.2 ? "#ffffff" : mc;
       ctx.beginPath();
       ctx.arc(0, 0, 2.8 + f * 1.2, 0, Math.PI * 2);
       ctx.fill();

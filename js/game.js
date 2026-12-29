@@ -38,6 +38,7 @@
       this.activeGrid = null;
       this.activeFairies = [];
       this.runeSwitch = null;
+      this.runeSwitches = [];
       this.exitBarrierOpened = false;
       this.rescuedOrder = [];
       this.heroHistory = [];
@@ -522,15 +523,26 @@
         vy: 0
       }));
 
-      this.runeSwitch = level.runeSwitch
-        ? {
-            ...level.runeSwitch,
-            targetBarrier: level.runeSwitch.targetBarrier
-              ? { ...level.runeSwitch.targetBarrier }
-              : null,
-            activated: false
-          }
-        : null;
+      if (level.runeSwitches && level.runeSwitches.length) {
+        this.runeSwitches = level.runeSwitches.map((sw) => ({
+          ...sw,
+          targetBarrier: sw.targetBarrier ? { ...sw.targetBarrier } : null,
+          activated: false
+        }));
+        this.runeSwitch = this.runeSwitches[0];
+      } else if (level.runeSwitch) {
+        this.runeSwitch = {
+          ...level.runeSwitch,
+          targetBarrier: level.runeSwitch.targetBarrier
+            ? { ...level.runeSwitch.targetBarrier }
+            : null,
+          activated: false
+        };
+        this.runeSwitches = [this.runeSwitch];
+      } else {
+        this.runeSwitch = null;
+        this.runeSwitches = [];
+      }
 
       if (level.playerStart) {
         this.player = {
@@ -600,7 +612,7 @@
               tile,
               col: c,
               row: r,
-              isBarrier: tile === 4 || tile === 5,
+              isBarrier: tile === 4 || tile === 5 || tile === 6,
               contactX: closestX,
               contactY: closestY,
               nx: dx / dist,
@@ -627,7 +639,8 @@
     _triggerBarrierFeedback(hit) {
       if (!hit || !hit.isBarrier) return;
       const isExitSeal = hit.tile === 4;
-      const color = isExitSeal ? "#f0abfc" : "#67e8f9";
+      const isAmethyst = hit.tile === 6;
+      const color = isExitSeal ? "#f0abfc" : isAmethyst ? "#e879f9" : "#67e8f9";
       const key = `${hit.col},${hit.row}`;
 
       // Keep the barrier shield flaring while touched
@@ -839,25 +852,29 @@
     _checkPuzzleInteractions(dt) {
       if (!this.player || !this.currentLevel) return;
 
-      // 1. Rune Pressure Switch -> unlocks the Cyan Crystal Barrier
-      if (this.runeSwitch && !this.runeSwitch.activated) {
-        const dist = Math.hypot(this.player.x - this.runeSwitch.x, this.player.y - this.runeSwitch.y);
+      // 1. Rune Pressure Switches -> unlock matching Crystal/Amethyst Barriers
+      for (let i = 0; i < this.runeSwitches.length; i++) {
+        const sw = this.runeSwitches[i];
+        if (!sw || sw.activated) continue;
+        const dist = Math.hypot(this.player.x - sw.x, this.player.y - sw.y);
         if (dist <= 24) {
-          this.runeSwitch.activated = true;
+          sw.activated = true;
           const swPoints = (this.currentLevel.scoreConfig && this.currentLevel.scoreConfig.switchPoints) || 50;
           this._addScore(swPoints);
-          const tb = this.runeSwitch.targetBarrier;
+          const tb = sw.targetBarrier;
+          const burstColor = sw.color || "#67e8f9";
           if (tb && this.activeGrid) {
             this.activeGrid[tb.row][tb.col] = 0;
             if (this.dustTrail) {
-              this.dustTrail.emit(tb.x, tb.y, "#67e8f9", 18);
+              this.dustTrail.emit(tb.x, tb.y, burstColor, 18);
             }
           }
           if (this.dustTrail) {
-            this.dustTrail.emit(this.runeSwitch.x, this.runeSwitch.y, "#6ee7b7", 12);
+            this.dustTrail.emit(sw.x, sw.y, "#6ee7b7", 12);
           }
           this.audio.playSwitchUnlock();
-          this._setStatus(`Crystal Barrier Unlocked! (+${swPoints}) Reach Blossom in the eastern grove!`);
+          const label = sw.id === "amethyst" ? "Amethyst Barrier" : "Crystal Barrier";
+          this._setStatus(`${label} Unlocked! (+${swPoints}) Explore the new passage!`);
         }
       }
 
@@ -1231,6 +1248,7 @@
         grid: this.activeGrid,
         fairies: this.activeFairies,
         runeSwitch: this.runeSwitch,
+        runeSwitches: this.runeSwitches,
         barrierEffects: this.barrierEffects,
         rescueAnimations: this.rescueAnimations
       });

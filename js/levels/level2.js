@@ -1,8 +1,10 @@
 /* ==========================================================================
-   Fairy Rescue - Level 2 Configuration: Crystal Cave
-   Single-screen 16 x 9 underground crystal cave puzzle maze using blue,
-   purple, and violet tones with glowing crystals, carved magical stones,
-   cave walls, a Rune Switch + Crystal Barrier, and an Exit Seal Barrier.
+   Fairy Rescue - Level 2 Configuration: Crystal Cave (Challenging Puzzle Maze)
+   Single-screen 16 x 9 underground crystal cave maze with multiple paths,
+   dead ends, blocked sections, and THREE magical barriers:
+     - Blue Crystal Barrier (tile 5 at [5,3]) -> unlocked by Blue Switch [1,1]
+     - Amethyst Barrier     (tile 6 at [10,4]) -> unlocked by Amethyst Switch [7,1]
+     - Exit Seal Barrier    (tile 4 at [13,2]) -> unlocked when ALL 3 fairies rescued
    ========================================================================== */
 
 (function (global) {
@@ -11,22 +13,23 @@
   const FairyRescue = (global.FairyRescue = global.FairyRescue || {});
   FairyRescue.levelDefinitions = FairyRescue.levelDefinitions || [];
 
-  // Tile Legend (matches Level 1 engine for seamless gameplay):
+  // Tile Legend:
   // 0 = Walkable underground crystal path
   // 1 = Deep violet/indigo cave wall rock formation
   // 2 = Carved magical glowing rune stone (solid blocker)
   // 3 = Radiant blue/purple/violet crystal cluster (solid blocker)
   // 4 = Exit Seal Barrier (opens automatically when ALL 3 fairies are rescued)
-  // 5 = Rune Crystal Barrier (opens when the player activates the Rune Switch)
+  // 5 = Blue Crystal Barrier (opens when Blue Rune Switch [1,1] is activated)
+  // 6 = Amethyst Crystal Barrier (opens when Amethyst Rune Switch [7,1] is activated)
   const mazeGrid = [
     [1, 1, 3, 1, 1, 1, 2, 1, 1, 3, 1, 1, 1, 2, 1, 1],
-    [1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1],
-    [1, 0, 1, 2, 0, 1, 0, 2, 1, 0, 3, 0, 1, 4, 2, 1],
-    [3, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1],
-    [1, 2, 1, 3, 0, 1, 1, 0, 3, 0, 0, 0, 5, 0, 3, 1],
-    [1, 0, 0, 0, 0, 0, 2, 0, 1, 2, 1, 0, 1, 0, 0, 1],
-    [1, 0, 1, 2, 1, 0, 3, 0, 0, 0, 1, 0, 2, 1, 0, 1],
-    [1, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 1],
+    [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1],
+    [1, 0, 1, 2, 1, 0, 3, 0, 2, 0, 3, 0, 1, 4, 2, 1],
+    [3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1],
+    [1, 2, 1, 0, 1, 1, 1, 2, 3, 0, 6, 0, 0, 0, 3, 1],
+    [1, 0, 0, 0, 0, 0, 2, 0, 1, 1, 1, 0, 1, 0, 0, 1],
+    [1, 0, 1, 2, 1, 0, 3, 0, 0, 0, 2, 0, 2, 1, 0, 1],
+    [1, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 1, 3, 0, 0, 1],
     [1, 3, 1, 1, 1, 2, 1, 1, 1, 3, 1, 1, 1, 1, 3, 1]
   ];
 
@@ -46,13 +49,13 @@
   FairyRescue.levelDefinitions.push({
     id: 2,
     name: "Crystal Cave",
-    subtitle: "Unlock the glowing crystal gate and rescue the cavern fairies before time runs out",
+    subtitle: "Activate both rune switches to unlock the barriers and rescue all 3 cavern fairies",
     fairyTarget: 3,
-    timeLimit: 100, // 1:40 countdown timer for Level 2
+    timeLimit: 110, // 1:50 countdown timer for the expanded multi-barrier puzzle
     scoreConfig: {
       fairyPoints: 120,
       switchPoints: 75,
-      clearBonus: 300,
+      clearBonus: 350,
       timeBonusPerSecond: 5
     },
     theme: {
@@ -82,16 +85,42 @@
       offsetY,
       grid: mazeGrid
     },
+    // Primary switch (kept for backwards compatibility)
     runeSwitch: {
+      id: "blue",
       col: 1,
       row: 1,
       ...cellCenter(1, 1),
       color: "#60a5fa",
-      targetBarrier: { col: 12, row: 4, ...cellCenter(12, 4) },
+      targetBarrier: { col: 5, row: 3, ...cellCenter(5, 3) },
       activated: false
     },
+    // Multi-switch puzzle array for Level 2
+    runeSwitches: [
+      {
+        id: "blue",
+        col: 1,
+        row: 1,
+        ...cellCenter(1, 1),
+        color: "#60a5fa",
+        label: "BLUE",
+        targetBarrier: { col: 5, row: 3, ...cellCenter(5, 3) },
+        activated: false
+      },
+      {
+        id: "amethyst",
+        col: 7,
+        row: 1,
+        ...cellCenter(7, 1),
+        color: "#e879f9",
+        label: "VIOLET",
+        targetBarrier: { col: 10, row: 4, ...cellCenter(10, 4) },
+        activated: false
+      }
+    ],
     barriers: {
-      runeGate: { tile: 5, col: 12, row: 4, ...cellCenter(12, 4), color: "#60a5fa" },
+      runeGate: { tile: 5, col: 5, row: 3, ...cellCenter(5, 3), color: "#60a5fa" },
+      amethystGate: { tile: 6, col: 10, row: 4, ...cellCenter(10, 4), color: "#e879f9" },
       exitSeal: { tile: 4, col: 13, row: 2, ...cellCenter(13, 2), color: "#c084fc" }
     },
     spawnCell: { col: 1, row: 7 },
@@ -120,9 +149,9 @@
       {
         id: 1,
         name: "Sapphire",
-        col: 6,
+        col: 5,
         row: 1,
-        ...cellCenter(6, 1),
+        ...cellCenter(5, 1),
         color: "#60a5fa",
         wingColor: "#dbeafe",
         state: "trapped",
