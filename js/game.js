@@ -1,7 +1,7 @@
 /* ==========================================================================
    Fairy Rescue - Core Game Controller
-   Manages the animation loop, state transitions, level loading, canvas
-   DPR scaling, HUD synchronization, and keyboard/UI interactions.
+   Manages the animation loop, state transitions, main menu interactions
+   (Play, Instructions, Sound), level loading, canvas DPR scaling, and HUD.
    ========================================================================== */
 
 (function (global) {
@@ -17,8 +17,10 @@
       this.states = FairyRescue.STATES;
       this.levelManager = FairyRescue.LevelManager;
       this.renderer = new FairyRescue.FantasyRenderer(this.canvas);
+      this.audio = new FairyRescue.AudioManager();
 
       this.state = this.states.TITLE;
+      this.isInstructionsOpen = false;
       this.currentLevel = this.levelManager.getById(1);
       this.score = 0;
       this.fairiesRescued = 0;
@@ -36,9 +38,9 @@
     init() {
       this._handleResize();
       this._bindEvents();
-      this._syncLevelPicker();
+      this._syncSoundUi();
       this._syncHud();
-      this._setStatus("Ready · Select a realm or begin your journey");
+      this._setStatus("Main Menu · Click Play to enter Level 1");
       this.startLoop();
     }
 
@@ -46,26 +48,68 @@
       window.addEventListener("resize", this._onResize);
       window.addEventListener("keydown", this._onKeyDown);
 
-      if (this.ui.btnStart) {
-        this.ui.btnStart.addEventListener("click", () => {
-          this.startGame(this.currentLevel.id);
+      // Play button -> always start and display Level 1
+      if (this.ui.btnPlay) {
+        this.ui.btnPlay.addEventListener("click", () => {
+          this.startGame(1);
         });
       }
 
+      // Instructions button -> open guide modal
+      if (this.ui.btnInstructions) {
+        this.ui.btnInstructions.addEventListener("click", () => {
+          this.audio.playClick();
+          this.openInstructions();
+        });
+      }
+
+      // Close Instructions button
+      if (this.ui.btnCloseInstructions) {
+        this.ui.btnCloseInstructions.addEventListener("click", () => {
+          this.audio.playClick();
+          this.closeInstructions();
+        });
+      }
+
+      // Clicking backdrop outside instructions card closes modal
+      if (this.ui.instructionsOverlay) {
+        this.ui.instructionsOverlay.addEventListener("click", (event) => {
+          if (event.target === this.ui.instructionsOverlay) {
+            this.audio.playClick();
+            this.closeInstructions();
+          }
+        });
+      }
+
+      // Sound toggle buttons (Main Menu + In-Game HUD)
+      if (this.ui.btnSound) {
+        this.ui.btnSound.addEventListener("click", () => this.toggleSound());
+      }
+      if (this.ui.btnHudSound) {
+        this.ui.btnHudSound.addEventListener("click", () => this.toggleSound());
+      }
+
+      // Return to Main Menu button
       if (this.ui.btnMenu) {
         this.ui.btnMenu.addEventListener("click", () => {
+          this.audio.playClick();
           this.returnToTitle();
         });
       }
 
-      if (this.ui.levelChips && this.ui.levelChips.length) {
-        this.ui.levelChips.forEach((chip) => {
-          chip.addEventListener("click", () => {
-            const levelId = Number(chip.getAttribute("data-level-id"));
-            this.selectLevel(levelId, false);
-          });
+      // Soft magical hover chime for main menu buttons
+      const hoverTargets = [
+        this.ui.btnPlay,
+        this.ui.btnInstructions,
+        this.ui.btnSound,
+        this.ui.btnCloseInstructions
+      ].filter(Boolean);
+
+      hoverTargets.forEach((btn) => {
+        btn.addEventListener("mouseenter", () => {
+          this.audio.playHover();
         });
-      }
+      });
     }
 
     _handleResize() {
@@ -75,20 +119,86 @@
     }
 
     _handleKeyDown(event) {
-      if (event.key === "1" || event.key === "2" || event.key === "3") {
-        const levelId = Number(event.key);
-        const showBanner = this.state === this.states.PLAYING;
-        this.selectLevel(levelId, showBanner);
+      if (event.key === "Escape") {
+        if (this.isInstructionsOpen) {
+          this.audio.playClick();
+          this.closeInstructions();
+        } else if (this.state === this.states.PLAYING) {
+          this.audio.playClick();
+          this.returnToTitle();
+        }
         return;
       }
 
-      if (event.key === "Escape" && this.state === this.states.PLAYING) {
-        this.returnToTitle();
+      if (this.state === this.states.TITLE && !this.isInstructionsOpen) {
+        if (event.key === "Enter") {
+          this.startGame(1);
+        }
         return;
       }
 
-      if (event.key === "Enter" && this.state === this.states.TITLE) {
-        this.startGame(this.currentLevel.id);
+      if (this.state === this.states.PLAYING && (event.key === "1" || event.key === "2" || event.key === "3")) {
+        this.selectLevel(Number(event.key), true);
+      }
+    }
+
+    openInstructions() {
+      this.isInstructionsOpen = true;
+      if (this.ui.instructionsOverlay) {
+        this.ui.instructionsOverlay.classList.remove("is-hidden");
+      }
+      if (this.ui.btnCloseInstructions) {
+        this.ui.btnCloseInstructions.focus();
+      }
+      this._setStatus("Instructions · Press Esc or Back to Menu to return");
+    }
+
+    closeInstructions() {
+      this.isInstructionsOpen = false;
+      if (this.ui.instructionsOverlay) {
+        this.ui.instructionsOverlay.classList.add("is-hidden");
+      }
+      if (this.ui.btnInstructions) {
+        this.ui.btnInstructions.focus();
+      }
+      this._setStatus("Main Menu · Click Play to enter Level 1");
+    }
+
+    toggleSound() {
+      const enabled = this.audio.toggle();
+      this._syncSoundUi();
+      const label = enabled ? "Sound turned On" : "Sound turned Off";
+      this._setStatus(
+        this.state === this.states.TITLE
+          ? `${label} · Click Play to enter Level 1`
+          : `${label} · Level ${this.currentLevel.id}: ${this.currentLevel.name}`
+      );
+    }
+
+    _syncSoundUi() {
+      const enabled = this.audio.isEnabled();
+      const icon = enabled ? "🔊" : "🔇";
+
+      if (this.ui.btnSound) {
+        this.ui.btnSound.setAttribute("aria-pressed", String(enabled));
+        this.ui.btnSound.classList.toggle("is-muted", !enabled);
+      }
+      if (this.ui.soundIcon) {
+        this.ui.soundIcon.textContent = icon;
+      }
+      if (this.ui.soundLabel) {
+        this.ui.soundLabel.textContent = enabled ? "Sound: On" : "Sound: Off";
+      }
+
+      if (this.ui.btnHudSound) {
+        this.ui.btnHudSound.setAttribute("aria-pressed", String(enabled));
+        this.ui.btnHudSound.classList.toggle("is-muted", !enabled);
+      }
+      if (this.ui.hudSoundIcon) {
+        this.ui.hudSoundIcon.textContent = icon;
+      }
+      if (this.ui.hudSoundLabel) {
+        this.ui.hudSoundLabel.textContent = enabled ? "On" : "Off";
       }
     }
 
@@ -99,25 +209,28 @@
       this.currentLevel = level;
       this.fairiesRescued = 0;
 
-      this._syncLevelPicker();
       this._syncHud();
 
       if (showBanner) {
         this._showLevelBanner(level);
       }
 
-      if (this.state === this.states.TITLE) {
-        this._setStatus(`Previewing Level ${level.id}: ${level.name}`);
-      } else {
-        this._setStatus(`Level ${level.id} of ${this.levelManager.getCount()} · ${level.name}`);
-      }
+      this._setStatus(`Level ${level.id} of ${this.levelManager.getCount()} · ${level.name}`);
     }
 
     startGame(levelId) {
+      const startLevelId = levelId || 1;
+      this.isInstructionsOpen = false;
       this.state = this.states.PLAYING;
       this.score = 0;
-      this.selectLevel(levelId || this.currentLevel.id, true);
 
+      // Unlock audio and play magical Level 1 start chime
+      this.audio.playStartGame();
+      this.audio.startAmbient();
+
+      if (this.ui.instructionsOverlay) {
+        this.ui.instructionsOverlay.classList.add("is-hidden");
+      }
       if (this.ui.titleOverlay) {
         this.ui.titleOverlay.classList.add("is-hidden");
       }
@@ -125,13 +238,18 @@
         this.ui.gameHud.classList.remove("is-hidden");
       }
 
+      this.selectLevel(startLevelId, true);
       this.canvas.focus();
     }
 
     returnToTitle() {
       this.state = this.states.TITLE;
+      this.isInstructionsOpen = false;
       this._hideLevelBanner();
 
+      if (this.ui.instructionsOverlay) {
+        this.ui.instructionsOverlay.classList.add("is-hidden");
+      }
       if (this.ui.titleOverlay) {
         this.ui.titleOverlay.classList.remove("is-hidden");
       }
@@ -139,15 +257,7 @@
         this.ui.gameHud.classList.add("is-hidden");
       }
 
-      this._setStatus("Ready · Select a realm or begin your journey");
-    }
-
-    _syncLevelPicker() {
-      if (!this.ui.levelChips) return;
-      this.ui.levelChips.forEach((chip) => {
-        const chipId = Number(chip.getAttribute("data-level-id"));
-        chip.classList.toggle("is-active", chipId === this.currentLevel.id);
-      });
+      this._setStatus("Main Menu · Click Play to enter Level 1");
     }
 
     _syncHud() {
@@ -239,9 +349,14 @@
     }
 
     render() {
+      if (this.state === this.states.TITLE) {
+        this.renderer.renderMenuBackdrop(this.elapsedTime);
+        return;
+      }
+
       this.renderer.render(this.currentLevel, this.elapsedTime);
 
-      // Gameplay entity render hooks will layer above the fantasy background
+      // Gameplay entity render hooks will layer above the level background
       if (this.state === this.states.PLAYING) {
         // Placeholder: draw platforms, fairies, player, obstacles, goal portal
       }

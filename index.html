@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Fairy Rescue - A fantasy HTML5 Canvas adventure across three enchanted realms." />
+  <meta name="description" content="Fairy Rescue - A magical fantasy HTML5 Canvas adventure across three enchanted realms." />
   <title>Fairy Rescue</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -12,16 +12,6 @@
   <div class="page-backdrop" aria-hidden="true"></div>
 
   <div class="app-shell">
-    <!-- Top Header -->
-    <header class="game-header">
-      <div class="title-group">
-        <span class="title-crest" aria-hidden="true">✦</span>
-        <h1 class="game-title">Fairy Rescue</h1>
-        <span class="title-crest" aria-hidden="true">✦</span>
-      </div>
-      <p class="game-subtitle">Three Enchanted Realms Await Your Light</p>
-    </header>
-
     <!-- Main Game Stage -->
     <main class="game-stage" aria-label="Fairy Rescue Game Screen">
       <div class="canvas-frame">
@@ -29,7 +19,7 @@
         <div id="gameHud" class="game-hud is-hidden" aria-live="polite">
           <div class="hud-cluster">
             <div class="hud-pill">
-              <span class="hud-label">Realm</span>
+              <span class="hud-label">Level</span>
               <span id="hudLevel" class="hud-value">1 / 3</span>
             </div>
             <div class="hud-pill hud-pill--name">
@@ -46,57 +36,136 @@
               <span class="hud-label">Score</span>
               <span id="hudScore" class="hud-value">0</span>
             </div>
-            <button id="btnMenu" class="hud-btn" type="button" title="Return to Title Screen">
+            <button
+              id="btnHudSound"
+              class="hud-btn hud-btn--sound"
+              type="button"
+              aria-pressed="true"
+              title="Toggle Sound"
+            >
+              <span id="hudSoundIcon" aria-hidden="true">🔊</span>
+              <span id="hudSoundLabel">On</span>
+            </button>
+            <button id="btnMenu" class="hud-btn" type="button" title="Return to Main Menu">
               Menu
             </button>
           </div>
         </div>
 
-        <!-- Primary HTML5 Canvas -->
+        <!-- Primary HTML5 Canvas (Enchanted Forest Menu & Playable Levels) -->
         <canvas
           id="gameCanvas"
           width="960"
           height="540"
           tabindex="0"
-          aria-label="Fairy Rescue game canvas"
+          aria-label="Fairy Rescue enchanted forest canvas"
         >
           Your browser does not support the HTML5 Canvas element required to play Fairy Rescue.
         </canvas>
 
-        <!-- Title / Realm Select Overlay -->
-        <section id="titleOverlay" class="screen-overlay" aria-label="Start Menu">
-          <div class="overlay-card">
-            <p class="overlay-eyebrow">Enchanted Adventure</p>
-            <h2 class="overlay-heading">Fairy Rescue</h2>
-            <p class="overlay-copy">
-              Journey through the Enchanted Meadow, Whispering Forest, and Starlight Castle to rescue the trapped fairies.
-            </p>
-
-            <div class="overlay-actions">
-              <button id="btnStart" class="btn-primary" type="button">
-                Begin Journey
-              </button>
+        <!-- Magical Main Menu Overlay -->
+        <section id="titleOverlay" class="screen-overlay menu-overlay" aria-label="Main Menu">
+          <div class="menu-panel">
+            <!-- Ornate Fairy Crest -->
+            <div class="menu-crest" aria-hidden="true">
+              <span class="crest-sparkle crest-sparkle--left">✦</span>
+              <svg class="crest-wings" viewBox="0 0 120 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M60 24C44 6 20 2 6 12C18 18 28 24 44 26C30 30 20 35 16 40C34 38 49 32 60 24Z" fill="url(#wingLeft)" />
+                <path d="M60 24C76 6 100 2 114 12C102 18 92 24 76 26C90 30 100 35 104 40C86 38 71 32 60 24Z" fill="url(#wingRight)" />
+                <circle cx="60" cy="22" r="5" fill="#fff7d6" />
+                <defs>
+                  <linearGradient id="wingLeft" x1="6" y1="6" x2="60" y2="34" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#8ef9ff" />
+                    <stop offset="1" stop-color="#ffe28a" />
+                  </linearGradient>
+                  <linearGradient id="wingRight" x1="114" y1="6" x2="60" y2="34" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#f9a8d4" />
+                    <stop offset="1" stop-color="#ffe28a" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <span class="crest-sparkle crest-sparkle--right">✦</span>
             </div>
 
-            <!-- Level Preview Selector (supports 3 levels) -->
-            <div class="level-picker" role="group" aria-label="Select starting level">
-              <button class="level-chip is-active" type="button" data-level-id="1">
-                <span class="level-chip__num">I</span>
-                <span class="level-chip__label">Enchanted Meadow</span>
+            <p class="menu-eyebrow">A Magical Forest Adventure</p>
+            <h1 class="menu-title">Fairy Rescue</h1>
+            <p class="menu-tagline">Enter the enchanted woods and set the lost fairies free</p>
+
+            <!-- Colorful Main Menu Buttons -->
+            <nav class="menu-buttons" aria-label="Game Menu Options">
+              <button id="btnPlay" class="menu-btn menu-btn--play" type="button">
+                <span class="menu-btn__icon" aria-hidden="true">▶</span>
+                <span class="menu-btn__text">Play</span>
               </button>
-              <button class="level-chip" type="button" data-level-id="2">
-                <span class="level-chip__num">II</span>
-                <span class="level-chip__label">Whispering Forest</span>
+
+              <button id="btnInstructions" class="menu-btn menu-btn--instructions" type="button">
+                <span class="menu-btn__icon" aria-hidden="true">✦</span>
+                <span class="menu-btn__text">Instructions</span>
               </button>
-              <button class="level-chip" type="button" data-level-id="3">
-                <span class="level-chip__num">III</span>
-                <span class="level-chip__label">Starlight Castle</span>
+
+              <button
+                id="btnSound"
+                class="menu-btn menu-btn--sound"
+                type="button"
+                aria-pressed="true"
+              >
+                <span id="soundIcon" class="menu-btn__icon" aria-hidden="true">🔊</span>
+                <span id="soundLabel" class="menu-btn__text">Sound: On</span>
+              </button>
+            </nav>
+
+            <p class="menu-foot-note">3 Enchanted Levels &middot; Click <strong>Play</strong> to begin Level 1</p>
+          </div>
+        </section>
+
+        <!-- Instructions Modal Overlay -->
+        <section
+          id="instructionsOverlay"
+          class="screen-overlay instructions-overlay is-hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="instructionsTitle"
+        >
+          <div class="instructions-card">
+            <p class="menu-eyebrow">Guidebook</p>
+            <h2 id="instructionsTitle" class="instructions-title">How to Play</h2>
+            <p class="instructions-intro">
+              Darkness has hidden the fairies across three magical realms. Guide your light, explore each level, and rescue every trapped fairy.
+            </p>
+
+            <div class="instructions-grid">
+              <div class="info-tile">
+                <h3 class="info-tile__heading">Objective</h3>
+                <p class="info-tile__text">Find and rescue all fairies in each level to unlock the portal to the next realm.</p>
+              </div>
+              <div class="info-tile">
+                <h3 class="info-tile__heading">Controls</h3>
+                <p class="info-tile__text">
+                  <kbd>Enter</kbd> Start Game<br />
+                  <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Switch Levels<br />
+                  <kbd>Esc</kbd> Back / Main Menu
+                </p>
+              </div>
+              <div class="info-tile info-tile--wide">
+                <h3 class="info-tile__heading">The Three Enchanted Realms</h3>
+                <div class="realm-badges">
+                  <span class="realm-badge realm-badge--1">Level 1: Enchanted Meadow</span>
+                  <span class="realm-badge realm-badge--2">Level 2: Whispering Forest</span>
+                  <span class="realm-badge realm-badge--3">Level 3: Starlight Castle</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="instructions-actions">
+              <button id="btnCloseInstructions" class="menu-btn menu-btn--play menu-btn--compact" type="button">
+                <span class="menu-btn__icon" aria-hidden="true">↩</span>
+                <span class="menu-btn__text">Back to Menu</span>
               </button>
             </div>
           </div>
         </section>
 
-        <!-- Level Banner Overlay (briefly displayed when entering a level) -->
+        <!-- Level Banner Overlay (briefly displayed when starting Level 1 or switching levels) -->
         <div id="levelBanner" class="level-banner is-hidden" aria-live="polite">
           <span id="bannerTag" class="level-banner__tag">Level 1</span>
           <span id="bannerTitle" class="level-banner__title">Enchanted Meadow</span>
@@ -108,10 +177,11 @@
     <footer class="game-footer">
       <div id="statusBar" class="status-bar">
         <span class="status-dot" aria-hidden="true"></span>
-        <span id="statusText">Ready &middot; Select a realm or begin your journey</span>
+        <span id="statusText">Main Menu &middot; Click Play to enter Level 1</span>
       </div>
       <div class="controls-hint">
-        <span>Preview Switch: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span>
+        <span>Start: <kbd>Enter</kbd></span>
+        <span>Levels: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span>
         <span>Menu: <kbd>Esc</kbd></span>
       </div>
     </footer>
@@ -119,6 +189,7 @@
 
   <!-- Ordered Scripts (compatible with both file:// and HTTP servers) -->
   <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/levels/level1.js"></script>
   <script src="js/levels/level2.js"></script>
   <script src="js/levels/level3.js"></script>

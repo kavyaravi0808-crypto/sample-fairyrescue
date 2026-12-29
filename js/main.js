@@ -1,6 +1,6 @@
 /* ==========================================================================
    Fairy Rescue - Entry Point
-   Initializes the game screen once the DOM is ready.
+   Initializes the game screen and main menu once the DOM is ready.
    ========================================================================== */
 
 (function (global) {
@@ -14,15 +14,28 @@
     }
 
     const ui = {
+      // Main menu & modal overlays
       titleOverlay: document.getElementById("titleOverlay"),
+      instructionsOverlay: document.getElementById("instructionsOverlay"),
+      btnPlay: document.getElementById("btnPlay"),
+      btnInstructions: document.getElementById("btnInstructions"),
+      btnCloseInstructions: document.getElementById("btnCloseInstructions"),
+      btnSound: document.getElementById("btnSound"),
+      soundIcon: document.getElementById("soundIcon"),
+      soundLabel: document.getElementById("soundLabel"),
+
+      // In-game HUD
       gameHud: document.getElementById("gameHud"),
       hudLevel: document.getElementById("hudLevel"),
       hudLevelName: document.getElementById("hudLevelName"),
       hudFairies: document.getElementById("hudFairies"),
       hudScore: document.getElementById("hudScore"),
-      btnStart: document.getElementById("btnStart"),
+      btnHudSound: document.getElementById("btnHudSound"),
+      hudSoundIcon: document.getElementById("hudSoundIcon"),
+      hudSoundLabel: document.getElementById("hudSoundLabel"),
       btnMenu: document.getElementById("btnMenu"),
-      levelChips: Array.from(document.querySelectorAll(".level-chip")),
+
+      // Transient banner & footer status
       levelBanner: document.getElementById("levelBanner"),
       bannerTag: document.getElementById("bannerTag"),
       bannerTitle: document.getElementById("bannerTitle"),
