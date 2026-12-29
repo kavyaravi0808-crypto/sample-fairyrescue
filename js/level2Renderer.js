@@ -105,6 +105,7 @@
         ? runtime.runeSwitches
         : (level.runeSwitches || (level.runeSwitch ? [level.runeSwitch] : []));
       const barrierEffects = (runtime && runtime.barrierEffects) || null;
+      const barrierUnlockEffects = (runtime && runtime.barrierUnlockEffects) || [];
       const rescueAnimations = (runtime && runtime.rescueAnimations) || [];
       const exitOpen = rescuedCount >= totalFairies;
 
@@ -129,10 +130,13 @@
         }
       });
 
-      // 6. Rune Pressure Switch medallions
+      // 6. Rune Pressure Switch medallions & unlocked barrier archway markers
       runeSwitches.forEach((sw) => {
         if (sw) {
           this._drawRuneSwitch(ctx, sw, elapsedTime);
+          if (sw.activated && sw.targetBarrier) {
+            this._drawUnlockedArchway(ctx, sw.targetBarrier, sw.color || "#60a5fa", elapsedTime);
+          }
         }
       });
 
@@ -146,9 +150,12 @@
       // 9. Cave walls, magical stones, glowing crystals, and arcane barriers
       this._drawMazeObjects(ctx, maze, activeGrid, elapsedTime, rescuedCount, totalFairies, barrierEffects);
 
-      // 9b. Expanding ripple rings on touched magical barriers
+      // 9b. Expanding ripple rings on touched magical barriers + unlock energy beams
       if (barrierEffects && barrierEffects.ripples && barrierEffects.ripples.length) {
         this._drawBarrierRipples(ctx, barrierEffects.ripples);
+      }
+      if (barrierUnlockEffects.length) {
+        this._drawBarrierUnlockEffects(ctx, barrierUnlockEffects);
       }
 
       // 10. Hero Fairy dust trail
@@ -609,6 +616,91 @@
         ctx.restore();
       });
 
+      ctx.restore();
+    }
+
+    _drawUnlockedArchway(ctx, target, color, elapsedTime) {
+      const pulse = 0.55 + 0.45 * Math.sin(elapsedTime * 2.2);
+      ctx.save();
+      ctx.translate(target.x, target.y);
+
+      // Soft luminous floor outline indicating this barrier has been unlocked
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.35 + 0.25 * pulse;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 5]);
+      this._roundRect(ctx, -20, -20, 40, 40, 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Tiny glowing open-gate corner pips
+      ctx.fillStyle = "#e0f2fe";
+      ctx.globalAlpha = 0.85;
+      [[-18, -18], [18, -18], [-18, 18], [18, 18]].forEach(([px, py]) => {
+        ctx.beginPath();
+        ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    _drawBarrierUnlockEffects(ctx, effects) {
+      ctx.save();
+      for (let i = 0; i < effects.length; i++) {
+        const e = effects[i];
+        const progress = 1 - Math.max(0, e.life / e.maxLife);
+        const fade = Math.max(0, 1 - Math.pow(progress, 1.4));
+
+        // 1. Glowing energy beam linking switch -> barrier
+        ctx.save();
+        ctx.globalAlpha = fade * 0.88;
+        ctx.strokeStyle = e.color;
+        ctx.shadowColor = e.color;
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = Math.max(1.5, 5 * (1 - progress));
+        ctx.beginPath();
+        ctx.moveTo(e.fromX, e.fromY);
+        ctx.lineTo(e.toX, e.toY);
+        ctx.stroke();
+
+        // Traveling bright orb racing along the beam during first 40%
+        if (progress < 0.45) {
+          const t = progress / 0.45;
+          const ox = e.fromX + (e.toX - e.fromX) * t;
+          const oy = e.fromY + (e.toY - e.fromY) * t;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(ox, oy, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 2. Expanding unlock shockwave ring at the barrier
+        ctx.save();
+        ctx.globalAlpha = fade * 0.9;
+        ctx.strokeStyle = e.color;
+        ctx.shadowColor = e.color;
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = Math.max(1, 3.8 * (1 - progress));
+        ctx.beginPath();
+        ctx.arc(e.toX, e.toY, 12 + progress * 46, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. Floating "UNLOCKED!" toast rising above the opened barrier
+        const toastY = e.toY - 24 - progress * 24;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.font = "700 10px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(8, 12, 32, 0.85)";
+        ctx.fillText(e.label, e.toX + 1, toastY + 1);
+        ctx.fillStyle = "#fff9d6";
+        ctx.shadowColor = e.color;
+        ctx.shadowBlur = 10;
+        ctx.fillText(e.label, e.toX, toastY);
+        ctx.restore();
+      }
       ctx.restore();
     }
 

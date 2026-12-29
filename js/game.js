@@ -48,6 +48,7 @@
         lastBumpAt: 0      // Cooldown timer for audio/spark throttling
       };
       this.rescueAnimations = []; // Bubble-pop rings, shards & floating "RESCUED!" toasts
+      this.barrierUnlockEffects = []; // Traveling energy beams & "UNLOCKED!" shockwaves
       this.hudPulseTimerId = null;
       this.dustTrail = FairyRescue.FairySprite && FairyRescue.FairySprite.Trail
         ? new FairyRescue.FairySprite.Trail(84)
@@ -378,6 +379,7 @@
         lastBumpAt: 0
       };
       this.rescueAnimations = [];
+      this.barrierUnlockEffects = [];
       this._clearInputs();
       this._initLevelRuntime(level);
       if (this.dustTrail) {
@@ -714,6 +716,15 @@
       if (this.player && this.player.bumpGlow > 0) {
         this.player.bumpGlow = Math.max(0, this.player.bumpGlow - dt * 3.0);
       }
+
+      // Decay switch-to-barrier unlock beam & shockwave animations
+      for (let i = this.barrierUnlockEffects.length - 1; i >= 0; i--) {
+        const eff = this.barrierUnlockEffects[i];
+        eff.life -= dt;
+        if (eff.life <= 0) {
+          this.barrierUnlockEffects.splice(i, 1);
+        }
+      }
     }
 
     _clampToBounds(maze, x, y, radius) {
@@ -935,6 +946,16 @@
         if (this.dustTrail) {
           this.dustTrail.emit(tb.x, tb.y, burstColor, 18);
         }
+        this.barrierUnlockEffects.push({
+          fromX: sw.x,
+          fromY: sw.y,
+          toX: tb.x,
+          toY: tb.y,
+          color: burstColor,
+          label: sw.id === "amethyst" ? "AMETHYST UNLOCKED!" : "BARRIER UNLOCKED!",
+          life: 1.35,
+          maxLife: 1.35
+        });
       }
       if (this.dustTrail) {
         this.dustTrail.emit(sw.x, sw.y, "#6ee7b7", 12);
@@ -1284,6 +1305,7 @@
         runeSwitch: this.runeSwitch,
         runeSwitches: this.runeSwitches,
         barrierEffects: this.barrierEffects,
+        barrierUnlockEffects: this.barrierUnlockEffects,
         rescueAnimations: this.rescueAnimations
       });
     }
