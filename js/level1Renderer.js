@@ -118,6 +118,14 @@
       const maze = level.maze;
       if (!maze) return;
 
+      const activeGrid = (runtime && runtime.grid) || maze.grid;
+      const fairies = (runtime && runtime.fairies) || level.fairies || [];
+      const rescuedCount = fairies.filter((f) => f.rescued).length;
+      const totalFairies = fairies.length || level.fairyTarget || 3;
+      const runeSwitch = (runtime && runtime.runeSwitch) || level.runeSwitch;
+      const exitOpen = rescuedCount >= totalFairies;
+      const gateOpen = runeSwitch ? runeSwitch.activated : true;
+
       ctx.clearRect(0, 0, this.width, this.height);
 
       // 1. Enchanted forest fantasy atmosphere backdrop
@@ -129,29 +137,38 @@
       // 3. Outer framing forest border & clearing rim
       this._drawClearingFrame(ctx, maze);
 
-      // 4. Walkable mossy forest floor & grass details
-      this._drawFloor(ctx, maze, elapsedTime);
+      // 4. Walkable mossy forest floor & grass details (uses activeGrid so unlocked tiles glow open!)
+      this._drawFloor(ctx, maze, activeGrid, elapsedTime);
 
-      // 5. Luminous fairy rescue path guiding the player clearly
-      this._drawRescuePath(ctx, maze, elapsedTime);
+      // 5. Subtle puzzle link between Rune Switch & Crystal Barrier (only while locked)
+      if (runeSwitch && !gateOpen) {
+        this._drawSwitchLink(ctx, runeSwitch, elapsedTime);
+      }
 
-      // 6. Start clearing pedestal & spinning rescue portal
+      // 6. Rune Pressure Switch floor medallion
+      if (runeSwitch) {
+        this._drawRuneSwitch(ctx, runeSwitch, elapsedTime);
+      }
+
+      // 7. Start clearing pedestal & Exit Rescue Portal (reacts to rescuedCount!)
       this._drawStartMarker(ctx, level.spawn, elapsedTime);
-      this._drawGoalPortal(ctx, level.goal, elapsedTime);
+      this._drawGoalPortal(ctx, level.goal, elapsedTime, exitOpen, rescuedCount, totalFairies);
 
-      // 7. Ground-level drop shadows for maze walls (for crisp depth & readability)
-      this._drawWallShadows(ctx, maze);
+      // 8. Ground-level drop shadows for solid walls/stones/plants
+      this._drawWallShadows(ctx, maze, activeGrid);
 
-      // 8. Maze obstacles row-by-row: colorful trees, mossy rune stones, magical plants
-      this._drawMazeObjects(ctx, maze, elapsedTime);
+      // 9. Maze obstacles & magical barriers (trees, rune stones, plants, forcefield gates)
+      this._drawMazeObjects(ctx, maze, activeGrid, elapsedTime, rescuedCount, totalFairies);
 
-      // 9. Trapped fairies inside glowing crystal bubbles (drawn with 2D FairySprite)
-      this._drawFairies(ctx, level.fairies || [], elapsedTime);
-
-      // 10. Hero Fairy dust trail & animated Hero Fairy character
+      // 10. Hero Fairy dust trail & burst sparkles
       if (runtime && runtime.dustTrail) {
         runtime.dustTrail.render(ctx);
       }
+
+      // 11. Trapped & rescued/following fairies
+      this._drawFairies(ctx, fairies, elapsedTime);
+
+      // 12. Animated Hero Fairy character
       const hero = (runtime && runtime.player) || level.playerStart;
       if (hero && FairyRescue.FairySprite) {
         FairyRescue.FairySprite.draw(ctx, hero, elapsedTime, {
@@ -163,10 +180,10 @@
         });
       }
 
-      // 11. Colorful outer framing trees & animated growing vines
+      // 13. Colorful outer framing trees & animated growing vines
       this._drawBorderDecor(ctx, elapsedTime);
 
-      // 12. Atmospheric drifting mist, floating fireflies & edge vignette
+      // 14. Atmospheric drifting mist, floating fireflies & edge vignette
       this._drawMistWisps(ctx, elapsedTime);
       this._drawFireflies(ctx, elapsedTime);
       this._drawVignette(ctx);
@@ -257,7 +274,7 @@
       ctx.restore();
     }
 
-    _drawFloor(ctx, maze, elapsedTime) {
+    _drawFloor(ctx, maze, activeGrid, elapsedTime) {
       const ts = maze.tileSize;
       const ox = maze.offsetX;
       const oy = maze.offsetY;
@@ -274,42 +291,47 @@
       ctx.fillStyle = floorGrad;
       ctx.fillRect(ox, oy, maze.cols * ts, maze.rows * ts);
 
-      // Subtle tile variation so the grid feels handcrafted & easy to read
+      // Subtle tile variation so the puzzle corridors pop clearly
       for (let r = 0; r < maze.rows; r++) {
         for (let c = 0; c < maze.cols; c++) {
           const tx = ox + c * ts;
           const ty = oy + r * ts;
-          const tile = maze.grid[r][c];
+          const tile = activeGrid[r][c];
           const n = this._hash(c, r);
 
           if (tile === 0) {
             // Soft sunlit walkable moss floor tile
-            ctx.fillStyle = (r + c) % 2 === 0 ? "rgba(74, 186, 134, 0.24)" : "rgba(54, 158, 120, 0.16)";
+            ctx.fillStyle = (r + c) % 2 === 0 ? "rgba(74, 186, 134, 0.25)" : "rgba(54, 158, 120, 0.16)";
             this._roundRect(ctx, tx + 2, ty + 2, ts - 4, ts - 4, 8);
             ctx.fill();
 
-            // Warm stepping stone on some open tiles
-            if (n > 0.34 && n < 0.88) {
-              ctx.fillStyle = "rgba(218, 224, 212, 0.22)";
+            // Subtle warm stepping stones
+            if (n > 0.36 && n < 0.86) {
+              ctx.fillStyle = "rgba(222, 228, 214, 0.22)";
               ctx.beginPath();
               ctx.ellipse(tx + ts * 0.5 + (n - 0.6) * 10, ty + ts * 0.52, 10, 7, (n - 0.5) * 0.6, 0, Math.PI * 2);
               ctx.fill();
             }
 
             // Tiny colorful petal / clover speck on walkable tile corners
-            if (n > 0.72) {
+            if (n > 0.74) {
               const fc = ["#ffe680", "#f9a8d4", "#8ef9ff", "#c4b5fd"][Math.floor(n * 17) % 4];
               ctx.fillStyle = fc;
-              ctx.globalAlpha = 0.7;
+              ctx.globalAlpha = 0.72;
               ctx.beginPath();
               ctx.arc(tx + 9, ty + 11, 2.2, 0, Math.PI * 2);
               ctx.arc(tx + 14, ty + 8, 1.8, 0, Math.PI * 2);
               ctx.fill();
               ctx.globalAlpha = 1;
             }
+          } else if (tile === 4 || tile === 5) {
+            // Luminous threshold floor beneath active magical barrier
+            ctx.fillStyle = tile === 5 ? "rgba(103, 232, 249, 0.16)" : "rgba(232, 121, 249, 0.16)";
+            this._roundRect(ctx, tx + 2, ty + 2, ts - 4, ts - 4, 8);
+            ctx.fill();
           } else {
-            // Deeper mossy shade beneath obstacle cells
-            ctx.fillStyle = "rgba(8, 30, 28, 0.38)";
+            // Deeper mossy shade beneath solid obstacle cells
+            ctx.fillStyle = "rgba(8, 30, 28, 0.42)";
             ctx.fillRect(tx, ty, ts, ts);
           }
         }
@@ -322,7 +344,7 @@
       this.grassTufts.forEach((g) => {
         const c = Math.floor(g.rx * maze.cols);
         const r = Math.floor(g.ry * maze.rows);
-        if (maze.grid[r] && maze.grid[r][c] === 0) {
+        if (activeGrid[r] && activeGrid[r][c] === 0) {
           const x = ox + g.rx * maze.cols * ts;
           const y = oy + g.ry * maze.rows * ts;
           const sway = Math.sin(elapsedTime * 1.9 + g.phase) * 2.2;
@@ -335,6 +357,86 @@
         }
       });
 
+      ctx.restore();
+    }
+
+    _drawSwitchLink(ctx, runeSwitch, elapsedTime) {
+      const t = runeSwitch.targetBarrier;
+      if (!t) return;
+
+      ctx.save();
+      ctx.setLineDash([4, 12]);
+      ctx.lineDashOffset = -elapsedTime * 22;
+      ctx.strokeStyle = "rgba(103, 232, 249, 0.24)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(runeSwitch.x, runeSwitch.y);
+      ctx.quadraticCurveTo(
+        (runeSwitch.x + t.x) * 0.5,
+        Math.min(runeSwitch.y, t.y) + 28,
+        t.x,
+        t.y
+      );
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    _drawRuneSwitch(ctx, sw, elapsedTime) {
+      const active = sw.activated;
+      const color = active ? "#6ee7b7" : sw.color || "#67e8f9";
+      const pulse = 0.72 + 0.28 * Math.sin(elapsedTime * (active ? 1.8 : 3.6));
+
+      ctx.save();
+      ctx.translate(sw.x, sw.y);
+
+      // Soft floor radiance
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+      glow.addColorStop(0, active ? "rgba(110, 231, 183, 0.45)" : "rgba(103, 232, 249, 0.52)");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Octagonal carved stone pad
+      ctx.fillStyle = active ? "#1b433a" : "#15364a";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rotating inner rune diamond
+      ctx.save();
+      ctx.rotate(active ? elapsedTime * 0.4 : elapsedTime * 1.6);
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = pulse;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -8);
+      ctx.lineTo(8, 0);
+      ctx.lineTo(0, 8);
+      ctx.lineTo(-8, 0);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+
+      // Core gem dot
+      ctx.fillStyle = active ? "#a7f3d0" : "#e0fbff";
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Tiny clear puzzle hint label
+      ctx.font = "700 7.5px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = active ? "#a7f3d0" : "#cffafe";
+      ctx.fillText(active ? "OPEN" : "RUNE", 0, 23);
       ctx.restore();
     }
 
@@ -396,13 +498,14 @@
       ctx.restore();
     }
 
-    _drawWallShadows(ctx, maze) {
+    _drawWallShadows(ctx, maze, activeGrid) {
       const ts = maze.tileSize;
       ctx.save();
       ctx.fillStyle = "rgba(4, 16, 20, 0.34)";
       for (let r = 0; r < maze.rows; r++) {
         for (let c = 0; c < maze.cols; c++) {
-          if (maze.grid[r][c] === 0) continue;
+          const t = activeGrid[r][c];
+          if (t === 0 || t === 4 || t === 5) continue;
           const cx = maze.offsetX + c * ts + ts / 2;
           const cy = maze.offsetY + r * ts + ts / 2 + 5;
           ctx.beginPath();
@@ -413,11 +516,11 @@
       ctx.restore();
     }
 
-    _drawMazeObjects(ctx, maze, elapsedTime) {
+    _drawMazeObjects(ctx, maze, activeGrid, elapsedTime, rescuedCount, totalFairies) {
       const ts = maze.tileSize;
       for (let r = 0; r < maze.rows; r++) {
         for (let c = 0; c < maze.cols; c++) {
-          const tile = maze.grid[r][c];
+          const tile = activeGrid[r][c];
           if (tile === 0) continue;
 
           const cx = maze.offsetX + c * ts + ts / 2;
@@ -430,9 +533,133 @@
             this._drawMossyRuneStone(ctx, cx, cy, ts * 0.42, seed, elapsedTime);
           } else if (tile === 3) {
             this._drawMagicalPlant(ctx, cx, cy, ts * 0.42, seed, elapsedTime);
+          } else if (tile === 4) {
+            this._drawExitBarrier(ctx, cx, cy, ts, elapsedTime, rescuedCount, totalFairies);
+          } else if (tile === 5) {
+            this._drawRuneBarrier(ctx, cx, cy, ts, elapsedTime);
           }
         }
       }
+    }
+
+    _drawRuneBarrier(ctx, cx, cy, ts, elapsedTime) {
+      const pulse = 0.72 + 0.28 * Math.sin(elapsedTime * 4.2);
+      const half = ts * 0.46;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Glowing cyan arcane forcefield backdrop
+      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, half * 1.15);
+      grad.addColorStop(0, `rgba(103, 232, 249, ${0.42 * pulse})`);
+      grad.addColorStop(1, "rgba(14, 116, 144, 0.16)");
+      ctx.fillStyle = grad;
+      this._roundRect(ctx, -half, -half, half * 2, half * 2, 10);
+      ctx.fill();
+
+      // Side crystal pylons
+      ctx.fillStyle = "#164e63";
+      ctx.strokeStyle = "#67e8f9";
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-half + 1, -half + 3, 7, half * 2 - 6);
+      ctx.strokeRect(-half + 1, -half + 3, 7, half * 2 - 6);
+      ctx.fillRect(half - 8, -half + 3, 7, half * 2 - 6);
+      ctx.strokeRect(half - 8, -half + 3, 7, half * 2 - 6);
+
+      // Shimmering horizontal laser bars
+      ctx.strokeStyle = "#a5f3fc";
+      ctx.shadowColor = "#67e8f9";
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 2.2;
+      for (let i = -1; i <= 1; i++) {
+        const y = i * 10 + Math.sin(elapsedTime * 5 + i) * 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-half + 8, y);
+        ctx.lineTo(half - 8, y);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+
+      // Center diamond rune lock icon matching the Rune Switch
+      ctx.fillStyle = "#0e2f44";
+      ctx.strokeStyle = "#cffafe";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, -9);
+      ctx.lineTo(9, 0);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(-9, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#67e8f9";
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawExitBarrier(ctx, cx, cy, ts, elapsedTime, rescuedCount, totalFairies) {
+      const pulse = 0.72 + 0.28 * Math.sin(elapsedTime * 3.8);
+      const half = ts * 0.46;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Violet-gold sealed portal shield
+      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, half * 1.15);
+      grad.addColorStop(0, `rgba(232, 121, 249, ${0.42 * pulse})`);
+      grad.addColorStop(1, "rgba(88, 28, 135, 0.2)");
+      ctx.fillStyle = grad;
+      this._roundRect(ctx, -half, -half, half * 2, half * 2, 10);
+      ctx.fill();
+
+      // Glowing seal border
+      ctx.strokeStyle = "#f0abfc";
+      ctx.shadowColor = "#e879f9";
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 2;
+      this._roundRect(ctx, -half + 2, -half + 2, half * 2 - 4, half * 2 - 4, 9);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Crossed arcane shimmer strands
+      ctx.strokeStyle = "rgba(255, 232, 163, 0.65)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-half + 7, -half + 7);
+      ctx.lineTo(half - 7, half - 7);
+      ctx.moveTo(half - 7, -half + 7);
+      ctx.lineTo(-half + 7, half - 7);
+      ctx.stroke();
+
+      // Three fairy lock gems showing progress directly on the gate!
+      const gemColors = ["#ffd166", "#67e8f9", "#f472b6"];
+      for (let i = 0; i < totalFairies; i++) {
+        const gx = (i - (totalFairies - 1) / 2) * 11;
+        const lit = i < rescuedCount;
+        ctx.fillStyle = lit ? gemColors[i % gemColors.length] : "rgba(20, 14, 38, 0.85)";
+        ctx.strokeStyle = lit ? "#ffffff" : "rgba(240, 171, 252, 0.65)";
+        ctx.lineWidth = 1.3;
+        if (lit) {
+          ctx.shadowColor = gemColors[i % gemColors.length];
+          ctx.shadowBlur = 8;
+        }
+        ctx.beginPath();
+        ctx.arc(gx, 0, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      // Micro remaining label
+      const remaining = Math.max(0, totalFairies - rescuedCount);
+      ctx.font = "700 8px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fde68a";
+      ctx.fillText(`${remaining} LEFT`, 0, 16);
+      ctx.restore();
     }
 
     _drawColorfulTree(ctx, cx, cy, radius, col, row, elapsedTime) {
@@ -654,28 +881,35 @@
       ctx.restore();
     }
 
-    _drawGoalPortal(ctx, goal, elapsedTime) {
+    _drawGoalPortal(ctx, goal, elapsedTime, isOpen, rescuedCount, totalFairies) {
       if (!goal) return;
+      const open = isOpen !== false;
 
       ctx.save();
       ctx.translate(goal.x, goal.y);
 
-      // Radiant multi-color portal bloom
-      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
-      aura.addColorStop(0, "rgba(255, 255, 255, 0.9)");
-      aura.addColorStop(0.4, "rgba(126, 249, 255, 0.65)");
-      aura.addColorStop(0.75, "rgba(192, 132, 252, 0.35)");
-      aura.addColorStop(1, "rgba(192, 132, 252, 0)");
+      // Radiant multi-color portal bloom (brighter & pulsing when unlocked!)
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, open ? 36 : 26);
+      if (open) {
+        aura.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+        aura.addColorStop(0.38, "rgba(110, 247, 198, 0.72)");
+        aura.addColorStop(0.72, "rgba(255, 230, 128, 0.45)");
+        aura.addColorStop(1, "rgba(192, 132, 252, 0)");
+      } else {
+        aura.addColorStop(0, "rgba(220, 200, 255, 0.45)");
+        aura.addColorStop(0.55, "rgba(168, 85, 247, 0.28)");
+        aura.addColorStop(1, "rgba(168, 85, 247, 0)");
+      }
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.arc(0, 0, open ? 36 : 26, 0, Math.PI * 2);
       ctx.fill();
 
       // Spinning outer rune ring
       ctx.save();
-      ctx.rotate(elapsedTime * 1.4);
-      ctx.strokeStyle = "#7ef9ff";
-      ctx.lineWidth = 2.4;
+      ctx.rotate(elapsedTime * (open ? 2.2 : 0.7));
+      ctx.strokeStyle = open ? "#6ee7b7" : "#a78bfa";
+      ctx.lineWidth = open ? 2.8 : 2;
       ctx.setLineDash([7, 5]);
       ctx.beginPath();
       ctx.arc(0, 0, 18, 0, Math.PI * 2);
@@ -684,29 +918,29 @@
 
       // Counter-spinning inner ring
       ctx.save();
-      ctx.rotate(-elapsedTime * 2.1);
-      ctx.strokeStyle = "#ffe680";
-      ctx.lineWidth = 2;
+      ctx.rotate(-elapsedTime * (open ? 3.0 : 1.0));
+      ctx.strokeStyle = open ? "#ffe680" : "rgba(216, 180, 254, 0.65)";
+      ctx.lineWidth = open ? 2.2 : 1.6;
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
       ctx.arc(0, 0, 12, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      // Bright portal core
-      ctx.fillStyle = "#ffffff";
-      ctx.shadowColor = "#7ef9ff";
-      ctx.shadowBlur = 12;
+      // Portal core
+      ctx.fillStyle = open ? "#ffffff" : "#e9d5ff";
+      ctx.shadowColor = open ? "#6ee7b7" : "#a78bfa";
+      ctx.shadowBlur = open ? 14 : 6;
       ctx.beginPath();
-      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      ctx.arc(0, 0, open ? 6.5 : 4.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
 
       // Subtle micro label
       ctx.font = "700 8px 'Segoe UI', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillStyle = "#d9fbff";
-      ctx.fillText("EXIT", 0, 26);
+      ctx.fillStyle = open ? "#fef08a" : "#e9d5ff";
+      ctx.fillText(open ? "EXIT!" : `${rescuedCount || 0}/${totalFairies || 3}`, 0, 25);
       ctx.restore();
     }
 
@@ -717,8 +951,10 @@
         const role = f.rescued ? "rescued" : "trapped";
         FairyRescue.FairySprite.draw(ctx, f, elapsedTime, {
           role,
-          scale: 0.96,
-          showLabel: true,
+          vx: f.vx || 0,
+          vy: f.vy || 0,
+          scale: f.rescued ? 0.78 : 0.96,
+          showLabel: !f.rescued,
           label: f.name
         });
       });

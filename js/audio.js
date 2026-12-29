@@ -114,6 +114,34 @@
       });
     }
 
+    playFairyRescue() {
+      const notes = [659.25, 880.0, 1046.5, 1318.5];
+      notes.forEach((note, index) => {
+        this._playTone(note, 0.34, 0.06, "triangle", index * 0.055);
+      });
+    }
+
+    playSwitchUnlock() {
+      const notes = [440.0, 587.33, 880.0, 1174.66];
+      notes.forEach((note, index) => {
+        this._playTone(note, 0.36, 0.065, "sine", index * 0.06);
+      });
+    }
+
+    playBarrierOpen() {
+      const notes = [523.25, 783.99, 987.77, 1318.5, 1567.98];
+      notes.forEach((note, index) => {
+        this._playTone(note, 0.42, 0.055, "sine", index * 0.065);
+      });
+    }
+
+    playLevelComplete() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
+      notes.forEach((note, index) => {
+        this._playTone(note, 0.52, 0.065, index % 2 === 0 ? "triangle" : "sine", index * 0.085);
+      });
+    }
+
     startAmbient() {
       if (!this.enabled || this.ambientTimerId !== null) return;
 

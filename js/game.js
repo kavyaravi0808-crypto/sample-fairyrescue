@@ -25,11 +25,17 @@
       this.score = 0;
       this.fairiesRescued = 0;
 
-      // Runtime fairy character state & movement input
+      // Runtime puzzle & fairy character state
       this.keysDown = new Set();
       this.player = null;
+      this.activeGrid = null;
+      this.activeFairies = [];
+      this.runeSwitch = null;
+      this.exitBarrierOpened = false;
+      this.rescuedOrder = [];
+      this.heroHistory = [];
       this.dustTrail = FairyRescue.FairySprite && FairyRescue.FairySprite.Trail
-        ? new FairyRescue.FairySprite.Trail(48)
+        ? new FairyRescue.FairySprite.Trail(72)
         : null;
       this.dustEmitTimer = 0;
 
@@ -84,6 +90,20 @@
         this.ui.btnCloseInstructions.addEventListener("click", () => {
           this.audio.playClick();
           this.closeInstructions();
+        });
+      }
+
+      // Level Complete actions
+      if (this.ui.btnPlayAgain) {
+        this.ui.btnPlayAgain.addEventListener("click", () => {
+          this.audio.playClick();
+          this.startGame(this.currentLevel.id);
+        });
+      }
+      if (this.ui.btnCompleteMenu) {
+        this.ui.btnCompleteMenu.addEventListener("click", () => {
+          this.audio.playClick();
+          this.returnToTitle();
         });
       }
 
@@ -149,10 +169,21 @@
         if (this.isInstructionsOpen) {
           this.audio.playClick();
           this.closeInstructions();
-        } else if (this.state === this.states.PLAYING) {
+        } else if (this.state === this.states.PLAYING || this.state === this.states.LEVEL_COMPLETE) {
           this.audio.playClick();
           this.returnToTitle();
         }
+        return;
+      }
+
+      if (this.state === this.states.LEVEL_COMPLETE && event.key === "Enter") {
+        this.startGame(this.currentLevel.id);
+        return;
+      }
+
+      if (this.state === this.states.PLAYING && key === "r") {
+        this.audio.playClick();
+        this.startGame(this.currentLevel.id);
         return;
       }
 
@@ -272,8 +303,11 @@
 
       this.currentLevel = level;
       this.fairiesRescued = 0;
+      this.exitBarrierOpened = false;
+      this.rescuedOrder = [];
+      this.heroHistory = [];
       this._clearInputs();
-      this._initPlayerForLevel(level);
+      this._initLevelRuntime(level);
       if (this.dustTrail) {
         this.dustTrail.clear();
       }
@@ -284,10 +318,38 @@
         this._showLevelBanner(level);
       }
 
-      this._setStatus(`Level ${level.id} of ${this.levelManager.getCount()} · ${level.name}`);
+      if (level.id === 1 && level.runeSwitch) {
+        this._setStatus("Find the glowing Rune Switch & rescue all 3 trapped fairies!");
+      } else {
+        this._setStatus(`Level ${level.id} of ${this.levelManager.getCount()} · ${level.name}`);
+      }
     }
 
-    _initPlayerForLevel(level) {
+    _initLevelRuntime(level) {
+      // Deep-clone grid so unlocking barriers never mutates base level data
+      this.activeGrid = level.maze
+        ? level.maze.grid.map((row) => row.slice())
+        : null;
+
+      this.activeFairies = (level.fairies || []).map((f) => ({
+        ...f,
+        palette: f.palette ? { ...f.palette } : null,
+        rescued: false,
+        state: "trapped",
+        vx: 0,
+        vy: 0
+      }));
+
+      this.runeSwitch = level.runeSwitch
+        ? {
+            ...level.runeSwitch,
+            targetBarrier: level.runeSwitch.targetBarrier
+              ? { ...level.runeSwitch.targetBarrier }
+              : null,
+            activated: false
+          }
+        : null;
+
       if (level.playerStart) {
         this.player = {
           ...level.playerStart,
@@ -295,6 +357,7 @@
           vx: 0,
           vy: 0
         };
+        this.heroHistory = [{ x: this.player.x, y: this.player.y }];
       } else {
         this.player = null;
       }
@@ -310,6 +373,7 @@
         );
       }
 
+      const grid = this.activeGrid || maze.grid;
       const ts = maze.tileSize;
       const minX = maze.offsetX + radius;
       const maxX = maze.offsetX + maze.cols * ts - radius;
@@ -333,7 +397,7 @@
         if (row < 0 || row >= maze.rows || col < 0 || col >= maze.cols) {
           return false;
         }
-        if (maze.grid[row][col] !== 0) {
+        if (grid[row][col] !== 0) {
           return false;
         }
       }
@@ -439,6 +503,22 @@
       this.player.x = clamped.x;
       this.player.y = clamped.y;
 
+      // Record breadcrumb history for smooth fairy follow chain
+      if (this.heroHistory.length === 0) {
+        this.heroHistory.push({ x: this.player.x, y: this.player.y });
+      } else {
+        const head = this.heroHistory[0];
+        if (Math.hypot(this.player.x - head.x, this.player.y - head.y) >= 4) {
+          this.heroHistory.unshift({ x: this.player.x, y: this.player.y });
+          if (this.heroHistory.length > 90) {
+            this.heroHistory.pop();
+          }
+        }
+      }
+
+      // Check puzzle interactions: Rune Switch, Fairy Rescue, Exit Seal, & Portal
+      this._checkPuzzleInteractions(dt);
+
       // Emit glowing fairy-dust trail while gliding (and soft idle sparkles)
       if (this.dustTrail) {
         const moving = Math.hypot(this.player.vx, this.player.vy) > 12;
@@ -453,6 +533,118 @@
       }
     }
 
+    _checkPuzzleInteractions(dt) {
+      if (!this.player || !this.currentLevel) return;
+
+      // 1. Rune Pressure Switch -> unlocks the Cyan Crystal Barrier
+      if (this.runeSwitch && !this.runeSwitch.activated) {
+        const dist = Math.hypot(this.player.x - this.runeSwitch.x, this.player.y - this.runeSwitch.y);
+        if (dist <= 24) {
+          this.runeSwitch.activated = true;
+          this.score += 50;
+          const tb = this.runeSwitch.targetBarrier;
+          if (tb && this.activeGrid) {
+            this.activeGrid[tb.row][tb.col] = 0;
+            if (this.dustTrail) {
+              this.dustTrail.emit(tb.x, tb.y, "#67e8f9", 18);
+            }
+          }
+          if (this.dustTrail) {
+            this.dustTrail.emit(this.runeSwitch.x, this.runeSwitch.y, "#6ee7b7", 12);
+          }
+          this.audio.playSwitchUnlock();
+          this._syncHud();
+          this._setStatus("Crystal Barrier Unlocked! Reach Blossom in the eastern grove!");
+        }
+      }
+
+      // 2. Rescue trapped fairies on contact
+      const total = this.activeFairies.length;
+      for (let i = 0; i < this.activeFairies.length; i++) {
+        const fairy = this.activeFairies[i];
+        if (fairy.rescued) continue;
+        const dist = Math.hypot(this.player.x - fairy.x, this.player.y - fairy.y);
+        if (dist <= 30) {
+          fairy.rescued = true;
+          fairy.state = "rescued";
+          this.rescuedOrder.push(fairy);
+          this.fairiesRescued = this.rescuedOrder.length;
+          this.score += 100;
+
+          if (this.dustTrail) {
+            this.dustTrail.emit(fairy.x, fairy.y, fairy.color || "#ffe680", 16);
+          }
+          this.audio.playFairyRescue();
+          this._syncHud();
+
+          if (this.fairiesRescued >= total) {
+            this._openExitSealBarrier();
+          } else {
+            this._setStatus(`Rescued ${fairy.name}! (${this.fairiesRescued}/${total}) — Keep guiding them!`);
+          }
+        }
+      }
+
+      // 3. Smoothly glide rescued fairies in a magical chain behind the Hero Fairy
+      this.rescuedOrder.forEach((fairy, idx) => {
+        const historyIdx = Math.min(this.heroHistory.length - 1, (idx + 1) * 7);
+        const target = this.heroHistory[historyIdx] || { x: this.player.x, y: this.player.y };
+        const prevX = fairy.x;
+        const prevY = fairy.y;
+        const followRate = Math.min(1, dt * 8.5);
+        fairy.x += (target.x - fairy.x) * followRate;
+        fairy.y += (target.y - fairy.y) * followRate;
+        fairy.vx = (fairy.x - prevX) / Math.max(dt, 0.001);
+        fairy.vy = (fairy.y - prevY) / Math.max(dt, 0.001);
+      });
+
+      // 4. Exit Rescue Portal completion once all fairies are rescued
+      const goal = this.currentLevel.goal;
+      if (this.exitBarrierOpened && goal) {
+        const distToGoal = Math.hypot(this.player.x - goal.x, this.player.y - goal.y);
+        if (distToGoal <= 28) {
+          this.completeLevel();
+        }
+      }
+    }
+
+    _openExitSealBarrier() {
+      if (this.exitBarrierOpened) return;
+      this.exitBarrierOpened = true;
+      const seal = this.currentLevel.barriers && this.currentLevel.barriers.exitSeal;
+      if (seal && this.activeGrid) {
+        this.activeGrid[seal.row][seal.col] = 0;
+        if (this.dustTrail) {
+          this.dustTrail.emit(seal.x, seal.y, "#f0abfc", 20);
+        }
+      }
+      this.audio.playBarrierOpen();
+      this._setStatus("Exit Seal Broken! Guide all 3 fairies into the glowing Exit Portal!");
+    }
+
+    completeLevel() {
+      this.state = this.states.LEVEL_COMPLETE;
+      this.score += 250;
+      this._clearInputs();
+      this._syncHud();
+
+      if (this.currentLevel.goal && this.dustTrail) {
+        this.dustTrail.emit(this.currentLevel.goal.x, this.currentLevel.goal.y, "#ffe680", 24);
+      }
+      this.audio.playLevelComplete();
+
+      if (this.ui.completeScore) {
+        this.ui.completeScore.textContent = String(this.score);
+      }
+      if (this.ui.completeFairies) {
+        this.ui.completeFairies.textContent = `${this.fairiesRescued} / ${this.activeFairies.length}`;
+      }
+      if (this.ui.completeOverlay) {
+        this.ui.completeOverlay.classList.remove("is-hidden");
+      }
+      this._setStatus(`Level ${this.currentLevel.id} Complete! All fairies safely home!`);
+    }
+
     startGame(levelId) {
       const startLevelId = levelId || 1;
       this.isInstructionsOpen = false;
@@ -465,6 +657,9 @@
 
       if (this.ui.instructionsOverlay) {
         this.ui.instructionsOverlay.classList.add("is-hidden");
+      }
+      if (this.ui.completeOverlay) {
+        this.ui.completeOverlay.classList.add("is-hidden");
       }
       if (this.ui.titleOverlay) {
         this.ui.titleOverlay.classList.add("is-hidden");
@@ -488,6 +683,9 @@
 
       if (this.ui.instructionsOverlay) {
         this.ui.instructionsOverlay.classList.add("is-hidden");
+      }
+      if (this.ui.completeOverlay) {
+        this.ui.completeOverlay.classList.add("is-hidden");
       }
       if (this.ui.titleOverlay) {
         this.ui.titleOverlay.classList.remove("is-hidden");
@@ -586,6 +784,8 @@
 
       if (this.state === this.states.PLAYING) {
         this._updatePlayer(dt);
+      } else if (this.state === this.states.LEVEL_COMPLETE && this.dustTrail) {
+        this.dustTrail.update(dt);
       }
     }
 
@@ -597,7 +797,10 @@
 
       this.renderer.render(this.currentLevel, this.elapsedTime, {
         player: this.player,
-        dustTrail: this.dustTrail
+        dustTrail: this.dustTrail,
+        grid: this.activeGrid,
+        fairies: this.activeFairies,
+        runeSwitch: this.runeSwitch
       });
     }
   }

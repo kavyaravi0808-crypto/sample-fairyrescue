@@ -136,13 +136,13 @@
             <div class="instructions-grid">
               <div class="info-tile">
                 <h3 class="info-tile__heading">Objective</h3>
-                <p class="info-tile__text">Find and rescue all fairies in each level to unlock the portal to the next realm.</p>
+                <p class="info-tile__text">Step on the glowing <strong>Rune Switch</strong> to open the cyan barrier, rescue all 3 fairies, and guide them into the Exit Portal.</p>
               </div>
               <div class="info-tile">
                 <h3 class="info-tile__heading">Controls</h3>
                 <p class="info-tile__text">
                   <kbd>Arrow Keys</kbd> / <kbd>WASD</kbd> Fly Fairy<br />
-                  <kbd>Enter</kbd> Start Game &middot; <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Levels<br />
+                  <kbd>R</kbd> Restart Level &middot; <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Levels<br />
                   <kbd>Esc</kbd> Back / Main Menu
                 </p>
               </div>
@@ -170,6 +170,43 @@
           <span id="bannerTag" class="level-banner__tag">Level 1</span>
           <span id="bannerTitle" class="level-banner__title">Enchanted Forest</span>
         </div>
+
+        <!-- Level Complete Modal Overlay -->
+        <section
+          id="completeOverlay"
+          class="screen-overlay instructions-overlay is-hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="completeTitle"
+        >
+          <div class="instructions-card complete-card">
+            <p class="menu-eyebrow">Enchanted Forest Saved</p>
+            <h2 id="completeTitle" class="instructions-title">Level 1 Complete!</h2>
+            <p class="instructions-intro">
+              You solved the enchanted maze, unlocked the magical barriers, and guided every fairy safely to the Starlight Portal.
+            </p>
+            <div class="complete-stats">
+              <div class="stat-pill">
+                <span class="stat-pill__label">Fairies Rescued</span>
+                <span id="completeFairies" class="stat-pill__value">3 / 3</span>
+              </div>
+              <div class="stat-pill">
+                <span class="stat-pill__label">Score</span>
+                <span id="completeScore" class="stat-pill__value">600</span>
+              </div>
+            </div>
+            <div class="instructions-actions complete-actions">
+              <button id="btnPlayAgain" class="menu-btn menu-btn--play menu-btn--compact" type="button">
+                <span class="menu-btn__icon" aria-hidden="true">↻</span>
+                <span class="menu-btn__text">Play Again</span>
+              </button>
+              <button id="btnCompleteMenu" class="menu-btn menu-btn--instructions menu-btn--compact" type="button">
+                <span class="menu-btn__icon" aria-hidden="true">⌂</span>
+                <span class="menu-btn__text">Main Menu</span>
+              </button>
+            </div>
+          </div>
+        </section>
 
         <!-- On-Screen Controls Instruction Bar (visible during gameplay) -->
         <div id="controlsHud" class="controls-hud is-hidden" aria-label="Player movement controls">

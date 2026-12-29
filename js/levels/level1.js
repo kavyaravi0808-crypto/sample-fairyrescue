@@ -1,6 +1,9 @@
 /* ==========================================================================
-   Fairy Rescue - Level 1 Configuration: Enchanted Forest
-   Single-screen magical forest maze (16 x 9 tiles inside 960 x 540 canvas).
+   Fairy Rescue - Level 1 Configuration: Enchanted Forest Puzzle Maze
+   Single-screen 16 x 9 puzzle maze featuring branching paths, turns,
+   dead ends, enchanted walls, mossy rune stones, glowing plants, a
+   Rune Switch + Crystal Barrier puzzle, and an Exit Seal Barrier that
+   opens once all 3 trapped fairies are rescued and guided to the portal.
    ========================================================================== */
 
 (function (global) {
@@ -10,29 +13,22 @@
   FairyRescue.levelDefinitions = FairyRescue.levelDefinitions || [];
 
   // Tile Legend:
-  // 0 = Open mossy forest clearing / walkable rescue path
-  // 1 = Colorful enchanted tree / dense hedge wall
-  // 2 = Ancient mossy stone / carved rune boulder
-  // 3 = Magical flowering bush / bioluminescent plant cluster
+  // 0 = Walkable mossy path / corridor
+  // 1 = Colorful enchanted tree / leafy wall
+  // 2 = Ancient mossy rune stone (solid blocker)
+  // 3 = Magical flowering plant cluster (solid blocker)
+  // 4 = Exit Seal Barrier (opens automatically when ALL 3 fairies are rescued)
+  // 5 = Rune Crystal Barrier (opens when the player activates the Rune Switch)
   const mazeGrid = [
     [1, 1, 3, 1, 1, 2, 1, 1, 1, 3, 1, 1, 1, 2, 1, 1],
-    [1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1],
-    [3, 0, 1, 0, 1, 0, 3, 0, 0, 0, 1, 2, 0, 1, 3, 1],
-    [1, 0, 2, 0, 0, 0, 1, 2, 1, 0, 3, 0, 0, 0, 0, 1],
-    [1, 0, 1, 3, 1, 0, 0, 0, 0, 0, 1, 0, 2, 1, 0, 3],
-    [2, 0, 0, 0, 1, 2, 1, 3, 1, 0, 0, 0, 0, 3, 0, 1],
-    [1, 3, 1, 0, 0, 0, 0, 0, 2, 0, 1, 2, 0, 0, 0, 1],
-    [1, 0, 0, 0, 2, 1, 3, 0, 0, 0, 0, 1, 3, 1, 0, 1],
+    [1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1],
+    [3, 0, 1, 0, 1, 0, 2, 0, 3, 0, 1, 2, 1, 4, 2, 1],
+    [1, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1],
+    [1, 0, 1, 3, 1, 2, 3, 0, 2, 1, 3, 0, 5, 0, 1, 1],
+    [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1],
+    [1, 3, 1, 0, 2, 1, 0, 1, 2, 0, 3, 0, 1, 2, 0, 1],
+    [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1],
     [1, 2, 1, 1, 1, 3, 1, 1, 1, 2, 1, 1, 1, 1, 3, 1]
-  ];
-
-  // Clear glowing rescue path guiding the eye from Start -> Fairies -> Portal
-  const rescuePath = [
-    [1, 7], [2, 7], [3, 7], [3, 6], [3, 5], [2, 5], [1, 5], [1, 4], [1, 3], [1, 2],
-    [1, 1], [2, 1], [3, 1], [3, 2], // Fairy 1
-    [3, 3], [4, 3], [5, 3], [5, 4], [6, 4], [7, 4], [8, 4], // Fairy 2
-    [9, 4], [9, 3], [9, 2], [9, 1], [10, 1], [11, 1], [12, 1], [12, 2], // Fairy 3
-    [12, 1], [13, 1], [14, 1] // Rescue Portal
   ];
 
   const tileSize = 50;
@@ -51,7 +47,7 @@
   FairyRescue.levelDefinitions.push({
     id: 1,
     name: "Enchanted Forest",
-    subtitle: "Follow the glowing trail to rescue the lost fairies",
+    subtitle: "Unlock the rune gate, rescue all 3 fairies, and reach the portal",
     fairyTarget: 3,
     theme: {
       skyTop: "#0a1c2e",
@@ -78,8 +74,20 @@
       tileSize,
       offsetX,
       offsetY,
-      grid: mazeGrid,
-      rescuePath
+      grid: mazeGrid
+    },
+    // Interactive puzzle elements
+    runeSwitch: {
+      col: 1,
+      row: 1,
+      ...cellCenter(1, 1),
+      color: "#67e8f9",
+      targetBarrier: { col: 12, row: 4, ...cellCenter(12, 4) },
+      activated: false
+    },
+    barriers: {
+      runeGate: { tile: 5, col: 12, row: 4, ...cellCenter(12, 4), color: "#67e8f9" },
+      exitSeal: { tile: 4, col: 13, row: 2, ...cellCenter(13, 2), color: "#e879f9" }
     },
     spawnCell: { col: 1, row: 7 },
     goalCell: { col: 14, row: 1 },
@@ -108,8 +116,8 @@
         id: 1,
         name: "Sunbeam",
         col: 3,
-        row: 2,
-        ...cellCenter(3, 2),
+        row: 1,
+        ...cellCenter(3, 1),
         color: "#ffd166",
         wingColor: "#fff3b0",
         state: "trapped",
@@ -127,9 +135,9 @@
       {
         id: 2,
         name: "Dewdrop",
-        col: 8,
-        row: 4,
-        ...cellCenter(8, 4),
+        col: 10,
+        row: 7,
+        ...cellCenter(10, 7),
         color: "#67e8f9",
         wingColor: "#e0f2fe",
         state: "trapped",
@@ -147,9 +155,9 @@
       {
         id: 3,
         name: "Blossom",
-        col: 12,
-        row: 2,
-        ...cellCenter(12, 2),
+        col: 14,
+        row: 6,
+        ...cellCenter(14, 6),
         color: "#f472b6",
         wingColor: "#fce7f3",
         state: "trapped",

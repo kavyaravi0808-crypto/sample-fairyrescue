@@ -37,7 +37,12 @@
       hudSoundLabel: document.getElementById("hudSoundLabel"),
       btnMenu: document.getElementById("btnMenu"),
 
-      // Transient banner & footer status
+      // Transient banner, Level Complete modal & footer status
+      completeOverlay: document.getElementById("completeOverlay"),
+      completeFairies: document.getElementById("completeFairies"),
+      completeScore: document.getElementById("completeScore"),
+      btnPlayAgain: document.getElementById("btnPlayAgain"),
+      btnCompleteMenu: document.getElementById("btnCompleteMenu"),
       levelBanner: document.getElementById("levelBanner"),
       bannerTag: document.getElementById("bannerTag"),
       bannerTitle: document.getElementById("bannerTitle"),
