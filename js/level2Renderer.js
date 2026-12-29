@@ -409,6 +409,21 @@
       ctx.textAlign = "center";
       ctx.fillStyle = active ? "#ddd6fe" : "#dbeafe";
       ctx.fillText(active ? "OPEN" : "RUNE", 0, 23);
+
+      // Interactive prompt badge when the Hero Fairy is close enough to press E/Space
+      if (!active && sw.inRange) {
+        const floatY = -25 + Math.sin(elapsedTime * 5) * 2.5;
+        ctx.fillStyle = "rgba(10, 18, 40, 0.9)";
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = 1.3;
+        this._roundRect(ctx, -18, floatY - 8, 36, 15, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = "700 8px 'Segoe UI', sans-serif";
+        ctx.fillStyle = "#fef08a";
+        ctx.fillText("[E]", 0, floatY + 2.5);
+      }
       ctx.restore();
     }
 

@@ -235,6 +235,12 @@
         return;
       }
 
+      if (this.state === this.states.PLAYING && (key === "e" || event.code === "Space")) {
+        event.preventDefault();
+        this._tryInteractNearbySwitch();
+        return;
+      }
+
       if (this.state === this.states.PLAYING && key === "r") {
         this.audio.playClick();
         this.startGame(this.currentLevel.id);
@@ -852,29 +858,20 @@
     _checkPuzzleInteractions(dt) {
       if (!this.player || !this.currentLevel) return;
 
-      // 1. Rune Pressure Switches -> unlock matching Crystal/Amethyst Barriers
+      // 1. Rune Pressure Switches -> auto-activate (Level 1) or press E/Space (Level 2)
       for (let i = 0; i < this.runeSwitches.length; i++) {
         const sw = this.runeSwitches[i];
         if (!sw || sw.activated) continue;
         const dist = Math.hypot(this.player.x - sw.x, this.player.y - sw.y);
-        if (dist <= 24) {
-          sw.activated = true;
-          const swPoints = (this.currentLevel.scoreConfig && this.currentLevel.scoreConfig.switchPoints) || 50;
-          this._addScore(swPoints);
-          const tb = sw.targetBarrier;
-          const burstColor = sw.color || "#67e8f9";
-          if (tb && this.activeGrid) {
-            this.activeGrid[tb.row][tb.col] = 0;
-            if (this.dustTrail) {
-              this.dustTrail.emit(tb.x, tb.y, burstColor, 18);
-            }
+        if (sw.requiresInteract) {
+          const wasInRange = Boolean(sw.inRange);
+          sw.inRange = dist <= 40;
+          if (sw.inRange && !wasInRange) {
+            const label = sw.id === "amethyst" ? "Amethyst Switch" : "Blue Switch";
+            this._setStatus(`Near ${label} — Press [E] or [Space] to activate!`);
           }
-          if (this.dustTrail) {
-            this.dustTrail.emit(sw.x, sw.y, "#6ee7b7", 12);
-          }
-          this.audio.playSwitchUnlock();
-          const label = sw.id === "amethyst" ? "Amethyst Barrier" : "Crystal Barrier";
-          this._setStatus(`${label} Unlocked! (+${swPoints}) Explore the new passage!`);
+        } else if (dist <= 24) {
+          this._activateSwitch(sw);
         }
       }
 
@@ -909,6 +906,43 @@
           this.completeLevel();
         }
       }
+    }
+
+    _tryInteractNearbySwitch() {
+      if (!this.player || !this.runeSwitches.length) return false;
+      for (let i = 0; i < this.runeSwitches.length; i++) {
+        const sw = this.runeSwitches[i];
+        if (!sw || sw.activated) continue;
+        const dist = Math.hypot(this.player.x - sw.x, this.player.y - sw.y);
+        if (dist <= 40) {
+          this._activateSwitch(sw);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    _activateSwitch(sw) {
+      if (!sw || sw.activated) return false;
+      sw.activated = true;
+      sw.inRange = false;
+      const swPoints = (this.currentLevel.scoreConfig && this.currentLevel.scoreConfig.switchPoints) || 50;
+      this._addScore(swPoints);
+      const tb = sw.targetBarrier;
+      const burstColor = sw.color || "#67e8f9";
+      if (tb && this.activeGrid) {
+        this.activeGrid[tb.row][tb.col] = 0;
+        if (this.dustTrail) {
+          this.dustTrail.emit(tb.x, tb.y, burstColor, 18);
+        }
+      }
+      if (this.dustTrail) {
+        this.dustTrail.emit(sw.x, sw.y, "#6ee7b7", 12);
+      }
+      this.audio.playSwitchUnlock();
+      const label = sw.id === "amethyst" ? "Amethyst Barrier" : "Crystal Barrier";
+      this._setStatus(`${label} Unlocked! (+${swPoints}) Explore the new passage!`);
+      return true;
     }
 
     _rescueFairy(fairy) {

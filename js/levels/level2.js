@@ -104,6 +104,7 @@
         ...cellCenter(1, 1),
         color: "#60a5fa",
         label: "BLUE",
+        requiresInteract: true,
         targetBarrier: { col: 5, row: 3, ...cellCenter(5, 3) },
         activated: false
       },
@@ -114,6 +115,7 @@
         ...cellCenter(7, 1),
         color: "#e879f9",
         label: "VIOLET",
+        requiresInteract: true,
         targetBarrier: { col: 10, row: 4, ...cellCenter(10, 4) },
         activated: false
       }
