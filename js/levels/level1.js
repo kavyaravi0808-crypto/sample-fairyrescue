@@ -39,7 +39,7 @@
   const cols = mazeGrid[0].length;
   const rows = mazeGrid.length;
   const offsetX = Math.round((960 - cols * tileSize) / 2); // 80px
-  const offsetY = 66; // Leaves clean top margin for the floating HUD
+  const offsetY = 56; // Leaves clean top margin for HUD & bottom margin for on-screen controls
 
   function cellCenter(col, row) {
     return {
@@ -89,8 +89,8 @@
       id: 0,
       name: "Lyra",
       ...cellCenter(1, 7),
-      radius: 13,
-      speed: 145,
+      radius: 12,
+      speed: 162,
       color: "#67f0b6",
       wingColor: "#e6fff7",
       palette: {

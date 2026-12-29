@@ -48,7 +48,7 @@
       const trees = [];
       // Left & right lush framing trees outside the 80px margins
       for (let i = 0; i < 9; i++) {
-        const y = 74 + i * 54;
+        const y = 64 + i * 54;
         trees.push({
           x: 24 + (i % 2) * 14,
           y,
@@ -73,9 +73,9 @@
       for (let i = 0; i < 12; i++) {
         vines.push({
           x: 112 + i * 67,
-          y: i % 2 === 0 ? 64 : 522,
+          y: i % 2 === 0 ? 54 : 508,
           dir: i % 2 === 0 ? -1 : 1,
-          height: 16 + (i % 3) * 7,
+          height: 14 + (i % 3) * 5,
           color: ["#67f0b6", "#f472b6", "#ffd166", "#7ef9ff"][i % 4],
           phase: i * 0.75
         });

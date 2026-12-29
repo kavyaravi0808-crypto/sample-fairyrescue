@@ -41,6 +41,10 @@
       this._onResize = this._handleResize.bind(this);
       this._onKeyDown = this._handleKeyDown.bind(this);
       this._onKeyUp = this._handleKeyUp.bind(this);
+      this._onBlur = this._clearInputs.bind(this);
+      this._onVisibilityChange = () => {
+        if (document.hidden) this._clearInputs();
+      };
       this._loop = this._loop.bind(this);
     }
 
@@ -57,6 +61,8 @@
       window.addEventListener("resize", this._onResize);
       window.addEventListener("keydown", this._onKeyDown);
       window.addEventListener("keyup", this._onKeyUp);
+      window.addEventListener("blur", this._onBlur);
+      document.addEventListener("visibilitychange", this._onVisibilityChange);
 
       // Play button -> always start and display Level 1
       if (this.ui.btnPlay) {
@@ -135,6 +141,7 @@
           event.preventDefault();
         }
         this.keysDown.add(key);
+        this._syncActiveKeyIndicators();
         return;
       }
 
@@ -163,6 +170,40 @@
 
     _handleKeyUp(event) {
       this.keysDown.delete(event.key.toLowerCase());
+      this._syncActiveKeyIndicators();
+    }
+
+    _clearInputs() {
+      this.keysDown.clear();
+      this._syncActiveKeyIndicators();
+    }
+
+    _getInputVector() {
+      const up = this.keysDown.has("arrowup") || this.keysDown.has("w");
+      const down = this.keysDown.has("arrowdown") || this.keysDown.has("s");
+      const left = this.keysDown.has("arrowleft") || this.keysDown.has("a");
+      const right = this.keysDown.has("arrowright") || this.keysDown.has("d");
+
+      let ix = (right ? 1 : 0) - (left ? 1 : 0);
+      let iy = (down ? 1 : 0) - (up ? 1 : 0);
+
+      if (ix !== 0 && iy !== 0) {
+        const inv = 1 / Math.SQRT2;
+        ix *= inv;
+        iy *= inv;
+      }
+
+      return { ix, iy, up, down, left, right };
+    }
+
+    _syncActiveKeyIndicators() {
+      if (!this.ui.directionPills || !this.ui.directionPills.length) return;
+      const { up, down, left, right } = this._getInputVector();
+      const active = { up, down, left, right };
+      this.ui.directionPills.forEach((pill) => {
+        const dir = pill.getAttribute("data-dir");
+        pill.classList.toggle("is-pressed", Boolean(active[dir]));
+      });
     }
 
     openInstructions() {
@@ -231,7 +272,7 @@
 
       this.currentLevel = level;
       this.fairiesRescued = 0;
-      this.keysDown.clear();
+      this._clearInputs();
       this._initPlayerForLevel(level);
       if (this.dustTrail) {
         this.dustTrail.clear();
@@ -260,8 +301,26 @@
     }
 
     _isPositionWalkable(maze, x, y, radius) {
-      if (!maze) return true;
+      if (!maze) {
+        return (
+          x - radius >= 0 &&
+          x + radius <= this.config.CANVAS_WIDTH &&
+          y - radius >= 0 &&
+          y + radius <= this.config.CANVAS_HEIGHT
+        );
+      }
+
       const ts = maze.tileSize;
+      const minX = maze.offsetX + radius;
+      const maxX = maze.offsetX + maze.cols * ts - radius;
+      const minY = maze.offsetY + radius;
+      const maxY = maze.offsetY + maze.rows * ts - radius;
+
+      // Hard outer game boundary protection
+      if (x < minX || x > maxX || y < minY || y > maxY) {
+        return false;
+      }
+
       const checks = [
         [x - radius, y - radius],
         [x + radius, y - radius],
@@ -281,53 +340,110 @@
       return true;
     }
 
+    _clampToBounds(maze, x, y, radius) {
+      const minX = (maze ? maze.offsetX : 0) + radius;
+      const maxX = (maze ? maze.offsetX + maze.cols * maze.tileSize : this.config.CANVAS_WIDTH) - radius;
+      const minY = (maze ? maze.offsetY : 0) + radius;
+      const maxY = (maze ? maze.offsetY + maze.rows * maze.tileSize : this.config.CANVAS_HEIGHT) - radius;
+      return {
+        x: Math.max(minX, Math.min(maxX, x)),
+        y: Math.max(minY, Math.min(maxY, y))
+      };
+    }
+
+    _tryCornerSlide(maze, axis, step, radius) {
+      // Gently nudge perpendicular toward the closest open corridor when turning tight corners
+      const maxNudge = 8;
+      const increments = [2, 4, 6, maxNudge];
+      for (let i = 0; i < increments.length; i++) {
+        const n = increments[i];
+        if (axis === "x") {
+          if (this._isPositionWalkable(maze, this.player.x + step, this.player.y - n, radius)) {
+            this.player.y -= Math.min(n, Math.abs(step) * 0.9 + 0.6);
+            return true;
+          }
+          if (this._isPositionWalkable(maze, this.player.x + step, this.player.y + n, radius)) {
+            this.player.y += Math.min(n, Math.abs(step) * 0.9 + 0.6);
+            return true;
+          }
+        } else {
+          if (this._isPositionWalkable(maze, this.player.x - n, this.player.y + step, radius)) {
+            this.player.x -= Math.min(n, Math.abs(step) * 0.9 + 0.6);
+            return true;
+          }
+          if (this._isPositionWalkable(maze, this.player.x + n, this.player.y + step, radius)) {
+            this.player.x += Math.min(n, Math.abs(step) * 0.9 + 0.6);
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
     _updatePlayer(dt) {
       if (!this.player || !this.currentLevel || !this.currentLevel.maze) return;
 
-      let ix = 0;
-      let iy = 0;
-      if (this.keysDown.has("arrowleft") || this.keysDown.has("a")) ix -= 1;
-      if (this.keysDown.has("arrowright") || this.keysDown.has("d")) ix += 1;
-      if (this.keysDown.has("arrowup") || this.keysDown.has("w")) iy -= 1;
-      if (this.keysDown.has("arrowdown") || this.keysDown.has("s")) iy += 1;
-
-      if (ix !== 0 && iy !== 0) {
-        const inv = 1 / Math.SQRT2;
-        ix *= inv;
-        iy *= inv;
-      }
-
-      const speed = this.player.speed || 145;
+      const { ix, iy } = this._getInputVector();
+      const speed = this.player.speed || 162;
       const targetVx = ix * speed;
       const targetVy = iy * speed;
 
-      // Smooth magical glide interpolation
-      const blend = Math.min(1, dt * 12);
+      // Crisp acceleration when steering, silky glide stop when keys release
+      const hasInput = ix !== 0 || iy !== 0;
+      const blend = Math.min(1, dt * (hasInput ? 18 : 15));
       this.player.vx += (targetVx - this.player.vx) * blend;
       this.player.vy += (targetVy - this.player.vy) * blend;
-
-      const maze = this.currentLevel.maze;
-      const r = this.player.radius || 13;
-      const nextX = this.player.x + this.player.vx * dt;
-      const nextY = this.player.y + this.player.vy * dt;
-
-      if (this._isPositionWalkable(maze, nextX, this.player.y, r)) {
-        this.player.x = nextX;
-      } else {
+      if (!hasInput && Math.hypot(this.player.vx, this.player.vy) < 1.5) {
         this.player.vx = 0;
-      }
-
-      if (this._isPositionWalkable(maze, this.player.x, nextY, r)) {
-        this.player.y = nextY;
-      } else {
         this.player.vy = 0;
       }
+
+      const maze = this.currentLevel.maze;
+      const r = this.player.radius || 12;
+
+      // Sub-step movement so fast frames never tunnel past maze walls
+      const steps = Math.max(1, Math.ceil((Math.max(Math.abs(this.player.vx), Math.abs(this.player.vy)) * dt) / 4));
+      const stepDt = dt / steps;
+
+      for (let s = 0; s < steps; s++) {
+        const dx = this.player.vx * stepDt;
+        const dy = this.player.vy * stepDt;
+
+        if (dx !== 0) {
+          if (this._isPositionWalkable(maze, this.player.x + dx, this.player.y, r)) {
+            this.player.x += dx;
+          } else if (Math.abs(iy) < 0.1 && this._tryCornerSlide(maze, "x", dx, r)) {
+            if (this._isPositionWalkable(maze, this.player.x + dx, this.player.y, r)) {
+              this.player.x += dx;
+            }
+          } else {
+            this.player.vx = 0;
+          }
+        }
+
+        if (dy !== 0) {
+          if (this._isPositionWalkable(maze, this.player.x, this.player.y + dy, r)) {
+            this.player.y += dy;
+          } else if (Math.abs(ix) < 0.1 && this._tryCornerSlide(maze, "y", dy, r)) {
+            if (this._isPositionWalkable(maze, this.player.x, this.player.y + dy, r)) {
+              this.player.y += dy;
+            }
+          } else {
+            this.player.vy = 0;
+          }
+        }
+      }
+
+      // Final strict boundary clamp guarantee
+      const clamped = this._clampToBounds(maze, this.player.x, this.player.y, r);
+      this.player.x = clamped.x;
+      this.player.y = clamped.y;
 
       // Emit glowing fairy-dust trail while gliding (and soft idle sparkles)
       if (this.dustTrail) {
         const moving = Math.hypot(this.player.vx, this.player.vy) > 12;
         this.dustEmitTimer += dt;
-        const interval = moving ? 0.045 : 0.22;
+        const interval = moving ? 0.042 : 0.22;
         if (this.dustEmitTimer >= interval) {
           this.dustEmitTimer = 0;
           const color = moving ? "#ffe680" : "#8ef9ff";
@@ -356,6 +472,9 @@
       if (this.ui.gameHud) {
         this.ui.gameHud.classList.remove("is-hidden");
       }
+      if (this.ui.controlsHud) {
+        this.ui.controlsHud.classList.remove("is-hidden");
+      }
 
       this.selectLevel(startLevelId, true);
       this.canvas.focus();
@@ -364,6 +483,7 @@
     returnToTitle() {
       this.state = this.states.TITLE;
       this.isInstructionsOpen = false;
+      this._clearInputs();
       this._hideLevelBanner();
 
       if (this.ui.instructionsOverlay) {
@@ -374,6 +494,9 @@
       }
       if (this.ui.gameHud) {
         this.ui.gameHud.classList.add("is-hidden");
+      }
+      if (this.ui.controlsHud) {
+        this.ui.controlsHud.classList.add("is-hidden");
       }
 
       this._setStatus("Main Menu · Click Play to enter Level 1");

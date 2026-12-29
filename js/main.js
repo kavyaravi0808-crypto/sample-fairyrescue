@@ -24,8 +24,10 @@
       soundIcon: document.getElementById("soundIcon"),
       soundLabel: document.getElementById("soundLabel"),
 
-      // In-game HUD
+      // In-game HUD & controls strip
       gameHud: document.getElementById("gameHud"),
+      controlsHud: document.getElementById("controlsHud"),
+      directionPills: Array.from(document.querySelectorAll(".key-pill[data-dir]")),
       hudLevel: document.getElementById("hudLevel"),
       hudLevelName: document.getElementById("hudLevelName"),
       hudFairies: document.getElementById("hudFairies"),
