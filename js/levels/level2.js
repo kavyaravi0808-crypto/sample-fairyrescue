@@ -51,16 +51,16 @@
     name: "Crystal Cave",
     subtitle: "Activate both rune switches to unlock the barriers and rescue all 4 cavern fairies",
     fairyTarget: 4,
-    timeLimit: 110, // 1:50 countdown timer for the expanded multi-barrier puzzle
+    timeLimit: 75, // 1:15 countdown timer (tighter & more challenging than Level 1's 1:30)
     energyConfig: {
-      maxEnergy: 100,
-      switchCost: 40
+      maxEnergy: 90,
+      switchCost: 45 // Exact 2-switch budget: 45 + 45 = 90
     },
     scoreConfig: {
-      fairyPoints: 120,
+      fairyPoints: 150,
       switchPoints: 75,
-      clearBonus: 350,
-      timeBonusPerSecond: 5
+      clearBonus: 400,
+      timeBonusPerSecond: 6
     },
     theme: {
       skyTop: "#090822",
