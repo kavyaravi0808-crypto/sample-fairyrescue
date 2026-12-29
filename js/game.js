@@ -39,6 +39,8 @@
         tileGlow: {},      // { "col,row": 0..1 } shimmer/flare intensity on touched barrier tile
         lastBumpAt: 0      // Cooldown timer for audio/spark throttling
       };
+      this.rescueAnimations = []; // Bubble-pop rings, shards & floating "RESCUED!" toasts
+      this.hudPulseTimerId = null;
       this.dustTrail = FairyRescue.FairySprite && FairyRescue.FairySprite.Trail
         ? new FairyRescue.FairySprite.Trail(84)
         : null;
@@ -316,6 +318,7 @@
         tileGlow: {},
         lastBumpAt: 0
       };
+      this.rescueAnimations = [];
       this._clearInputs();
       this._initLevelRuntime(level);
       if (this.dustTrail) {
@@ -346,6 +349,8 @@
         palette: f.palette ? { ...f.palette } : null,
         rescued: false,
         state: "trapped",
+        rescuePop: 0,
+        rescuedAt: null,
         vx: 0,
         vy: 0
       }));
@@ -690,29 +695,12 @@
       }
 
       // 2. Rescue trapped fairies on contact
-      const total = this.activeFairies.length;
       for (let i = 0; i < this.activeFairies.length; i++) {
         const fairy = this.activeFairies[i];
-        if (fairy.rescued) continue;
+        if (fairy.rescued || fairy.state !== "trapped") continue;
         const dist = Math.hypot(this.player.x - fairy.x, this.player.y - fairy.y);
         if (dist <= 30) {
-          fairy.rescued = true;
-          fairy.state = "rescued";
-          this.rescuedOrder.push(fairy);
-          this.fairiesRescued = this.rescuedOrder.length;
-          this.score += 100;
-
-          if (this.dustTrail) {
-            this.dustTrail.emit(fairy.x, fairy.y, fairy.color || "#ffe680", 16);
-          }
-          this.audio.playFairyRescue();
-          this._syncHud();
-
-          if (this.fairiesRescued >= total) {
-            this._openExitSealBarrier();
-          } else {
-            this._setStatus(`Rescued ${fairy.name}! (${this.fairiesRescued}/${total}) — Keep guiding them!`);
-          }
+          this._rescueFairy(fairy);
         }
       }
 
@@ -737,6 +725,96 @@
           this.completeLevel();
         }
       }
+    }
+
+    _rescueFairy(fairy) {
+      // Double-count guard: only transition trapped fairies once
+      if (!fairy || fairy.rescued || fairy.state !== "trapped") return false;
+
+      const total = this.activeFairies.length;
+      fairy.rescued = true;
+      fairy.state = "rescued";
+      fairy.rescuePop = 1.0;
+      fairy.rescuedAt = this.elapsedTime;
+
+      if (!this.rescuedOrder.some((f) => f.id === fairy.id)) {
+        this.rescuedOrder.push(fairy);
+      }
+
+      // Compute exact count from unique rescued fairy states
+      this.fairiesRescued = this.activeFairies.filter((f) => f.rescued).length;
+      this.score += 100;
+
+      // Build crystal-bubble shard vectors for the rescue burst animation
+      const shards = [];
+      const shardCount = 10;
+      for (let i = 0; i < shardCount; i++) {
+        const angle = (i / shardCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+        shards.push({
+          angle,
+          speed: 36 + Math.random() * 26,
+          size: 2.8 + Math.random() * 2.2
+        });
+      }
+
+      this.rescueAnimations.push({
+        x: fairy.x,
+        y: fairy.y,
+        color: fairy.color || "#ffe680",
+        label: `${fairy.name} Rescued!`,
+        points: "+100",
+        life: 1.15,
+        maxLife: 1.15,
+        shards
+      });
+
+      if (this.dustTrail) {
+        this.dustTrail.emit(fairy.x, fairy.y, fairy.color || "#ffe680", 20);
+      }
+
+      this.audio.playFairyRescue();
+      this._syncHud();
+      this._pulseFairiesHud();
+
+      if (this.fairiesRescued >= total) {
+        this._openExitSealBarrier();
+      } else {
+        this._setStatus(`Rescued ${fairy.name}! (${this.fairiesRescued}/${total}) — Keep guiding them!`);
+      }
+      return true;
+    }
+
+    _updateRescueEffects(dt) {
+      for (let i = this.rescueAnimations.length - 1; i >= 0; i--) {
+        const anim = this.rescueAnimations[i];
+        anim.life -= dt;
+        if (anim.life <= 0) {
+          this.rescueAnimations.splice(i, 1);
+        }
+      }
+
+      for (let i = 0; i < this.activeFairies.length; i++) {
+        const f = this.activeFairies[i];
+        if (f.rescuePop > 0) {
+          f.rescuePop = Math.max(0, f.rescuePop - dt * 2.4);
+        }
+      }
+    }
+
+    _pulseFairiesHud() {
+      const pill = this.ui.hudFairiesPill;
+      if (!pill) return;
+      pill.classList.remove("is-updated");
+      // Trigger reflow so rapid rescues replay the bounce cleanly
+      void pill.offsetWidth;
+      pill.classList.add("is-updated");
+      if (this.hudPulseTimerId) {
+        clearTimeout(this.hudPulseTimerId);
+      }
+      this.hudPulseTimerId = window.setTimeout(() => {
+        pill.classList.remove("is-updated");
+        this.hudPulseTimerId = null;
+      }, 420);
     }
 
     _openExitSealBarrier() {
@@ -834,6 +912,11 @@
     _syncHud() {
       if (!this.currentLevel) return;
       const total = this.levelManager.getCount();
+      const fairyTotal = this.activeFairies.length || this.currentLevel.fairyTarget || 3;
+      const exactRescued = this.activeFairies.length
+        ? this.activeFairies.filter((f) => f.rescued).length
+        : this.fairiesRescued;
+      this.fairiesRescued = exactRescued;
 
       if (this.ui.hudLevel) {
         this.ui.hudLevel.textContent = `${this.currentLevel.id} / ${total}`;
@@ -842,7 +925,14 @@
         this.ui.hudLevelName.textContent = this.currentLevel.name;
       }
       if (this.ui.hudFairies) {
-        this.ui.hudFairies.textContent = `${this.fairiesRescued} / ${this.currentLevel.fairyTarget}`;
+        this.ui.hudFairies.textContent = `${exactRescued} / ${fairyTotal}`;
+      }
+      if (this.ui.hudFairyGems && this.ui.hudFairyGems.length) {
+        this.ui.hudFairyGems.forEach((gem) => {
+          const id = Number(gem.getAttribute("data-fairy-id"));
+          const match = this.activeFairies.find((f) => f.id === id);
+          gem.classList.toggle("is-rescued", Boolean(match && match.rescued));
+        });
       }
       if (this.ui.hudScore) {
         this.ui.hudScore.textContent = String(this.score);
@@ -913,6 +1003,7 @@
     update(dt) {
       this.renderer.update(dt);
       this._updateBarrierEffects(dt);
+      this._updateRescueEffects(dt);
 
       if (this.state === this.states.PLAYING) {
         this._updatePlayer(dt);
@@ -933,7 +1024,8 @@
         grid: this.activeGrid,
         fairies: this.activeFairies,
         runeSwitch: this.runeSwitch,
-        barrierEffects: this.barrierEffects
+        barrierEffects: this.barrierEffects,
+        rescueAnimations: this.rescueAnimations
       });
     }
   }

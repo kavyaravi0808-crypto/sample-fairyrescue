@@ -30,6 +30,8 @@
       directionPills: Array.from(document.querySelectorAll(".key-pill[data-dir]")),
       hudLevel: document.getElementById("hudLevel"),
       hudLevelName: document.getElementById("hudLevelName"),
+      hudFairiesPill: document.getElementById("hudFairiesPill"),
+      hudFairyGems: Array.from(document.querySelectorAll(".hud-gem[data-fairy-id]")),
       hudFairies: document.getElementById("hudFairies"),
       hudScore: document.getElementById("hudScore"),
       btnHudSound: document.getElementById("btnHudSound"),

@@ -184,6 +184,53 @@ body {
   font-weight: 600;
 }
 
+/* Fairy rescue HUD indicator gems & rescue count pop */
+.hud-pill--fairies {
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.hud-pill--fairies.is-updated {
+  transform: scale(1.1);
+  border-color: var(--gold-mid);
+  box-shadow: 0 0 20px rgba(247, 201, 92, 0.65);
+}
+
+.hud-fairy-gems {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-gem {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  transition: background-color 260ms ease, box-shadow 260ms ease, transform 260ms ease, border-color 260ms ease;
+}
+
+.hud-gem.is-rescued[data-fairy-id="1"] {
+  background: #ffd166;
+  border-color: #fff7cc;
+  box-shadow: 0 0 9px #ffd166;
+  transform: scale(1.16);
+}
+
+.hud-gem.is-rescued[data-fairy-id="2"] {
+  background: #67e8f9;
+  border-color: #e0fbff;
+  box-shadow: 0 0 9px #67e8f9;
+  transform: scale(1.16);
+}
+
+.hud-gem.is-rescued[data-fairy-id="3"] {
+  background: #f472b6;
+  border-color: #fce7f3;
+  box-shadow: 0 0 9px #f472b6;
+  transform: scale(1.16);
+}
+
 .hud-btn {
   appearance: none;
   cursor: pointer;

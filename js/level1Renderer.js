@@ -124,6 +124,7 @@
       const totalFairies = fairies.length || level.fairyTarget || 3;
       const runeSwitch = (runtime && runtime.runeSwitch) || level.runeSwitch;
       const barrierEffects = (runtime && runtime.barrierEffects) || null;
+      const rescueAnimations = (runtime && runtime.rescueAnimations) || [];
       const exitOpen = rescuedCount >= totalFairies;
       const gateOpen = runeSwitch ? runeSwitch.activated : true;
 
@@ -173,6 +174,11 @@
 
       // 11. Trapped & rescued/following fairies
       this._drawFairies(ctx, fairies, elapsedTime);
+
+      // 11b. Bubble-pop rescue burst & floating "RESCUED! +100" animations
+      if (rescueAnimations.length) {
+        this._drawRescueAnimations(ctx, rescueAnimations);
+      }
 
       // 12. Animated Hero Fairy character (+ brief barrier-touch glow aura)
       const hero = (runtime && runtime.player) || level.playerStart;
@@ -1030,15 +1036,94 @@
 
       fairies.forEach((f) => {
         const role = f.rescued ? "rescued" : "trapped";
+        const popBounce = f.rescuePop ? Math.sin(f.rescuePop * Math.PI) * 0.42 : 0;
+        const baseScale = f.rescued ? 0.8 : 0.96;
         FairyRescue.FairySprite.draw(ctx, f, elapsedTime, {
           role,
           vx: f.vx || 0,
           vy: f.vy || 0,
-          scale: f.rescued ? 0.78 : 0.96,
+          scale: baseScale + popBounce,
           showLabel: !f.rescued,
           label: f.name
         });
       });
+    }
+
+    _drawRescueAnimations(ctx, animations) {
+      ctx.save();
+      for (let i = 0; i < animations.length; i++) {
+        const a = animations[i];
+        const progress = 1 - Math.max(0, a.life / a.maxLife);
+        const fade = Math.max(0, 1 - Math.pow(progress, 1.5));
+
+        // 1. Expanding shattering crystal-bubble halo ring
+        const ringR = 14 + progress * 48;
+        ctx.save();
+        ctx.globalAlpha = fade * 0.9;
+        ctx.strokeStyle = a.color;
+        ctx.shadowColor = a.color;
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = Math.max(1, 3.6 * (1 - progress));
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Inner white flash during the first 28% of the burst
+        if (progress < 0.28) {
+          const flashAlpha = (1 - progress / 0.28) * 0.72;
+          ctx.fillStyle = "#ffffff";
+          ctx.globalAlpha = flashAlpha;
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, 18 + progress * 40, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 2. Outward-flying glowing crystal bubble shards
+        const shards = a.shards || [];
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = "#e6fbff";
+        ctx.shadowColor = a.color;
+        ctx.shadowBlur = 8;
+        for (let s = 0; s < shards.length; s++) {
+          const sh = shards[s];
+          const dist = 10 + sh.speed * progress;
+          const sx = a.x + Math.cos(sh.angle) * dist;
+          const sy = a.y + Math.sin(sh.angle) * dist - progress * 8;
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(sh.angle + progress * 3);
+          ctx.beginPath();
+          ctx.moveTo(0, -sh.size);
+          ctx.lineTo(sh.size * 0.65, 0);
+          ctx.lineTo(0, sh.size);
+          ctx.lineTo(-sh.size * 0.65, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // 3. Floating "Fairy Rescued! +100" toast rising cleanly above the spot
+        const toastY = a.y - 26 - progress * 28;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.font = "700 11px 'Palatino Linotype', Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(6, 16, 30, 0.85)";
+        ctx.fillText(a.label, a.x + 1, toastY + 1);
+        ctx.fillStyle = "#fff9d6";
+        ctx.shadowColor = a.color;
+        ctx.shadowBlur = 10;
+        ctx.fillText(a.label, a.x, toastY);
+
+        ctx.font = "700 10px 'Segoe UI', sans-serif";
+        ctx.fillStyle = a.color;
+        ctx.fillText(a.points, a.x, toastY + 12);
+        ctx.restore();
+      }
+      ctx.restore();
     }
 
     _drawBorderDecor(ctx, elapsedTime) {
