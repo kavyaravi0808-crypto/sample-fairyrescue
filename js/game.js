@@ -530,7 +530,7 @@
       if (this.ui.gameOverOverlay) {
         this.ui.gameOverOverlay.classList.remove("is-hidden");
       }
-      this._setStatus(`Time's Up! Rescued ${this.fairiesRescued} / ${this.activeFairies.length} fairies — press Try Again to retry!`);
+      this._setStatus(`Time's Up on Level ${this.currentLevel.id}! Rescued ${this.fairiesRescued} / ${this.activeFairies.length} fairies — press Restart to retry!`);
     }
 
     _initLevelRuntime(level) {
@@ -1243,6 +1243,12 @@
       }
       this.audio.playLevelComplete();
 
+      if (this.ui.completeEyebrow) {
+        this.ui.completeEyebrow.textContent = `${this.currentLevel.name} Saved`;
+      }
+      if (this.ui.completeTitle) {
+        this.ui.completeTitle.textContent = `Level ${this.currentLevel.id} Complete!`;
+      }
       if (this.ui.completeScore) {
         this.ui.completeScore.textContent = String(this.score);
       }

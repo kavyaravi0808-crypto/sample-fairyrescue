@@ -47,6 +47,8 @@
 
       // Transient banner, end-screen modals & footer status
       completeOverlay: document.getElementById("completeOverlay"),
+      completeEyebrow: document.getElementById("completeEyebrow"),
+      completeTitle: document.getElementById("completeTitle"),
       completeFairies: document.getElementById("completeFairies"),
       completeTimeLeft: document.getElementById("completeTimeLeft"),
       completeTimeBonus: document.getElementById("completeTimeBonus"),
