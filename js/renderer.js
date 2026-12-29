@@ -24,6 +24,9 @@
       this.level1Renderer = FairyRescue.Level1ForestRenderer
         ? new FairyRescue.Level1ForestRenderer(this.width, this.height)
         : null;
+      this.level2Renderer = FairyRescue.Level2CrystalCaveRenderer
+        ? new FairyRescue.Level2CrystalCaveRenderer(this.width, this.height)
+        : null;
       this.mistBands = [
         { y: 0.69, height: 54, speed: 9, offset: 0, alpha: 0.65 },
         { y: 0.78, height: 42, speed: -6, offset: 320, alpha: 0.45 }
@@ -165,6 +168,12 @@
       // Delegate Level 1 single-screen enchanted forest maze to its dedicated renderer
       if (level.id === 1 && level.maze && this.level1Renderer) {
         this.level1Renderer.render(this.ctx, level, elapsedTime, runtime);
+        return;
+      }
+
+      // Delegate Level 2 single-screen crystal cave maze to its dedicated renderer
+      if (level.id === 2 && level.maze && this.level2Renderer) {
+        this.level2Renderer.render(this.ctx, level, elapsedTime, runtime);
         return;
       }
 
