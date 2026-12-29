@@ -37,7 +37,11 @@
               </span>
               <span id="hudFairies" class="hud-value">0 / 3</span>
             </div>
-            <div class="hud-pill">
+            <div id="hudTimerPill" class="hud-pill hud-pill--timer" title="Time Remaining">
+              <span class="hud-label">Time</span>
+              <span id="hudTimer" class="hud-value">1:30</span>
+            </div>
+            <div id="hudScorePill" class="hud-pill hud-pill--score" title="Current Score">
               <span class="hud-label">Score</span>
               <span id="hudScore" class="hud-value">0</span>
             </div>
@@ -141,7 +145,7 @@
             <div class="instructions-grid">
               <div class="info-tile">
                 <h3 class="info-tile__heading">Objective</h3>
-                <p class="info-tile__text">Step on the glowing <strong>Rune Switch</strong> to open the cyan barrier, rescue all 3 fairies, and guide them into the Exit Portal.</p>
+                <p class="info-tile__text">Step on the glowing <strong>Rune Switch</strong> to open the cyan barrier and rescue all 3 fairies before the countdown timer reaches zero.</p>
               </div>
               <div class="info-tile">
                 <h3 class="info-tile__heading">Controls</h3>
@@ -188,7 +192,7 @@
             <p class="menu-eyebrow">Enchanted Forest Saved</p>
             <h2 id="completeTitle" class="instructions-title">Level 1 Complete!</h2>
             <p class="instructions-intro">
-              You solved the enchanted maze, unlocked the magical barriers, and guided every fairy safely to the Starlight Portal.
+              You rescued every trapped fairy before time ran out and brought light back to the Enchanted Forest!
             </p>
             <div class="complete-stats">
               <div class="stat-pill">
@@ -196,7 +200,15 @@
                 <span id="completeFairies" class="stat-pill__value">3 / 3</span>
               </div>
               <div class="stat-pill">
-                <span class="stat-pill__label">Score</span>
+                <span class="stat-pill__label">Time Left</span>
+                <span id="completeTimeLeft" class="stat-pill__value">0:00</span>
+              </div>
+              <div class="stat-pill">
+                <span class="stat-pill__label">Time Bonus</span>
+                <span id="completeTimeBonus" class="stat-pill__value">+0</span>
+              </div>
+              <div class="stat-pill stat-pill--gold">
+                <span class="stat-pill__label">Final Score</span>
                 <span id="completeScore" class="stat-pill__value">600</span>
               </div>
             </div>
@@ -206,6 +218,43 @@
                 <span class="menu-btn__text">Play Again</span>
               </button>
               <button id="btnCompleteMenu" class="menu-btn menu-btn--instructions menu-btn--compact" type="button">
+                <span class="menu-btn__icon" aria-hidden="true">⌂</span>
+                <span class="menu-btn__text">Main Menu</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Time's Up / Game Over Modal Overlay -->
+        <section
+          id="gameOverOverlay"
+          class="screen-overlay instructions-overlay is-hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gameOverTitle"
+        >
+          <div class="instructions-card complete-card game-over-card">
+            <p class="menu-eyebrow game-over-eyebrow">Time Ran Out</p>
+            <h2 id="gameOverTitle" class="instructions-title game-over-title">Time's Up!</h2>
+            <p class="instructions-intro">
+              The enchanted forest fell dark before all fairies were rescued. Try again and follow the shortest path!
+            </p>
+            <div class="complete-stats">
+              <div class="stat-pill">
+                <span class="stat-pill__label">Fairies Rescued</span>
+                <span id="gameOverFairies" class="stat-pill__value">0 / 3</span>
+              </div>
+              <div class="stat-pill">
+                <span class="stat-pill__label">Score Earned</span>
+                <span id="gameOverScore" class="stat-pill__value">0</span>
+              </div>
+            </div>
+            <div class="instructions-actions complete-actions">
+              <button id="btnRetry" class="menu-btn menu-btn--play menu-btn--compact" type="button">
+                <span class="menu-btn__icon" aria-hidden="true">↻</span>
+                <span class="menu-btn__text">Try Again</span>
+              </button>
+              <button id="btnGameOverMenu" class="menu-btn menu-btn--instructions menu-btn--compact" type="button">
                 <span class="menu-btn__icon" aria-hidden="true">⌂</span>
                 <span class="menu-btn__text">Main Menu</span>
               </button>

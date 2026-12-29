@@ -231,6 +231,55 @@ body {
   transform: scale(1.16);
 }
 
+/* Score & Countdown Timer HUD feedback */
+.hud-pill--score {
+  border-color: rgba(247, 201, 92, 0.42);
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.hud-pill--score .hud-value {
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-pill--score.is-updated {
+  transform: scale(1.1);
+  border-color: #ffe680;
+  box-shadow: 0 0 18px rgba(255, 224, 130, 0.62);
+}
+
+.hud-pill--timer {
+  border-color: rgba(126, 249, 255, 0.42);
+  min-width: 90px;
+  justify-content: center;
+  transition: border-color 220ms ease, box-shadow 220ms ease, background-color 220ms ease;
+}
+
+.hud-pill--timer .hud-value {
+  color: var(--cyan-glow);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-pill--timer.is-warning {
+  border-color: rgba(251, 191, 36, 0.78);
+  background: rgba(68, 42, 10, 0.76);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.35);
+}
+
+.hud-pill--timer.is-warning .hud-value {
+  color: #fde68a;
+}
+
+.hud-pill--timer.is-danger {
+  border-color: rgba(251, 113, 133, 0.9);
+  background: rgba(74, 16, 30, 0.84);
+  animation: timerDangerPulse 0.75s ease-in-out infinite;
+}
+
+.hud-pill--timer.is-danger .hud-value {
+  color: #fecdd3;
+}
+
 .hud-btn {
   appearance: none;
   cursor: pointer;
@@ -684,7 +733,30 @@ body {
 }
 
 .complete-card {
-  max-width: 480px;
+  max-width: 540px;
+}
+
+.stat-pill--gold {
+  border-color: var(--border-gold);
+  background: rgba(60, 40, 12, 0.62);
+  box-shadow: 0 0 18px rgba(247, 201, 92, 0.22);
+}
+
+.game-over-card {
+  border-color: rgba(251, 113, 133, 0.58);
+  box-shadow:
+    0 24px 60px rgba(2, 5, 16, 0.8),
+    0 0 36px rgba(244, 63, 94, 0.24);
+}
+
+.game-over-eyebrow {
+  color: #fda4af;
+  text-shadow: 0 0 12px rgba(251, 113, 133, 0.65);
+}
+
+.game-over-title {
+  color: #ffe4e6;
+  text-shadow: 0 0 18px rgba(251, 113, 133, 0.52);
 }
 
 .complete-stats {
@@ -937,6 +1009,18 @@ kbd {
   50% {
     opacity: 1;
     transform: scale(1.22);
+  }
+}
+
+@keyframes timerDangerPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 10px rgba(244, 63, 94, 0.35);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 22px rgba(251, 113, 133, 0.78);
+    transform: scale(1.05);
   }
 }
 

@@ -24,6 +24,13 @@
       this.currentLevel = this.levelManager.getById(1);
       this.score = 0;
       this.fairiesRescued = 0;
+      this.timeLimit = 90;
+      this.timeRemaining = 90;
+      this.lastTickSecond = 90;
+      this.timeBonusEarned = 0;
+      this.victoryPending = false;
+      this.victoryTimerId = null;
+      this.scorePulseTimerId = null;
 
       // Runtime puzzle, collision feedback & fairy character state
       this.keysDown = new Set();
@@ -114,6 +121,20 @@
         });
       }
 
+      // Time's Up / Game Over actions
+      if (this.ui.btnRetry) {
+        this.ui.btnRetry.addEventListener("click", () => {
+          this.audio.playClick();
+          this.startGame(this.currentLevel.id);
+        });
+      }
+      if (this.ui.btnGameOverMenu) {
+        this.ui.btnGameOverMenu.addEventListener("click", () => {
+          this.audio.playClick();
+          this.returnToTitle();
+        });
+      }
+
       // Clicking backdrop outside instructions card closes modal
       if (this.ui.instructionsOverlay) {
         this.ui.instructionsOverlay.addEventListener("click", (event) => {
@@ -176,14 +197,21 @@
         if (this.isInstructionsOpen) {
           this.audio.playClick();
           this.closeInstructions();
-        } else if (this.state === this.states.PLAYING || this.state === this.states.LEVEL_COMPLETE) {
+        } else if (
+          this.state === this.states.PLAYING ||
+          this.state === this.states.LEVEL_COMPLETE ||
+          this.state === this.states.GAME_OVER
+        ) {
           this.audio.playClick();
           this.returnToTitle();
         }
         return;
       }
 
-      if (this.state === this.states.LEVEL_COMPLETE && event.key === "Enter") {
+      if (
+        (this.state === this.states.LEVEL_COMPLETE || this.state === this.states.GAME_OVER) &&
+        event.key === "Enter"
+      ) {
         this.startGame(this.currentLevel.id);
         return;
       }
@@ -308,9 +336,15 @@
       const level = this.levelManager.getById(levelId);
       if (!level) return;
 
+      this._clearVictoryTimer();
       this.currentLevel = level;
       this.fairiesRescued = 0;
       this.exitBarrierOpened = false;
+      this.victoryPending = false;
+      this.timeBonusEarned = 0;
+      this.timeLimit = level.timeLimit || 90;
+      this.timeRemaining = this.timeLimit;
+      this.lastTickSecond = Math.ceil(this.timeRemaining);
       this.rescuedOrder = [];
       this.heroHistory = [];
       this.barrierEffects = {
@@ -332,10 +366,95 @@
       }
 
       if (level.id === 1 && level.runeSwitch) {
-        this._setStatus("Find the glowing Rune Switch & rescue all 3 trapped fairies!");
+        this._setStatus(`Unlock the Rune Switch & rescue all ${level.fairyTarget} fairies before ${this._formatTime(this.timeLimit)} runs out!`);
       } else {
         this._setStatus(`Level ${level.id} of ${this.levelManager.getCount()} · ${level.name}`);
       }
+    }
+
+    _clearVictoryTimer() {
+      if (this.victoryTimerId) {
+        clearTimeout(this.victoryTimerId);
+        this.victoryTimerId = null;
+      }
+    }
+
+    _formatTime(seconds) {
+      const clamped = Math.max(0, Math.ceil(seconds));
+      const mins = Math.floor(clamped / 60);
+      const secs = clamped % 60;
+      return `${mins}:${String(secs).padStart(2, "0")}`;
+    }
+
+    _addScore(points) {
+      if (!points) return;
+      this.score += points;
+      this._syncHud();
+      const pill = this.ui.hudScorePill;
+      if (pill) {
+        pill.classList.remove("is-updated");
+        void pill.offsetWidth;
+        pill.classList.add("is-updated");
+        if (this.scorePulseTimerId) {
+          clearTimeout(this.scorePulseTimerId);
+        }
+        this.scorePulseTimerId = window.setTimeout(() => {
+          pill.classList.remove("is-updated");
+          this.scorePulseTimerId = null;
+        }, 400);
+      }
+    }
+
+    _updateTimer(dt) {
+      if (this.victoryPending || this.state !== this.states.PLAYING) return;
+      if (!this.currentLevel || !this.currentLevel.timeLimit) return;
+
+      this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+      const wholeSec = Math.ceil(this.timeRemaining);
+
+      if (wholeSec !== this.lastTickSecond) {
+        this.lastTickSecond = wholeSec;
+        if (wholeSec <= 5 && wholeSec > 0) {
+          this.audio.playTimerTick(wholeSec <= 3);
+        }
+        this._syncTimerHud();
+      }
+
+      if (this.timeRemaining <= 0) {
+        this.triggerTimeUp();
+      }
+    }
+
+    _syncTimerHud() {
+      const wholeSec = Math.ceil(this.timeRemaining);
+      if (this.ui.hudTimer) {
+        this.ui.hudTimer.textContent = this._formatTime(wholeSec);
+      }
+      if (this.ui.hudTimerPill) {
+        this.ui.hudTimerPill.classList.toggle("is-warning", wholeSec > 10 && wholeSec <= 25);
+        this.ui.hudTimerPill.classList.toggle("is-danger", wholeSec > 0 && wholeSec <= 10);
+      }
+    }
+
+    triggerTimeUp() {
+      if (this.state !== this.states.PLAYING || this.victoryPending) return;
+      this._clearVictoryTimer();
+      this.timeRemaining = 0;
+      this.state = this.states.GAME_OVER;
+      this._clearInputs();
+      this._syncHud();
+      this.audio.playTimeUp();
+
+      if (this.ui.gameOverFairies) {
+        this.ui.gameOverFairies.textContent = `${this.fairiesRescued} / ${this.activeFairies.length}`;
+      }
+      if (this.ui.gameOverScore) {
+        this.ui.gameOverScore.textContent = String(this.score);
+      }
+      if (this.ui.gameOverOverlay) {
+        this.ui.gameOverOverlay.classList.remove("is-hidden");
+      }
+      this._setStatus(`Time's Up! Rescued ${this.fairiesRescued} / ${this.activeFairies.length} fairies — press Try Again to retry!`);
     }
 
     _initLevelRuntime(level) {
@@ -677,7 +796,8 @@
         const dist = Math.hypot(this.player.x - this.runeSwitch.x, this.player.y - this.runeSwitch.y);
         if (dist <= 24) {
           this.runeSwitch.activated = true;
-          this.score += 50;
+          const swPoints = (this.currentLevel.scoreConfig && this.currentLevel.scoreConfig.switchPoints) || 50;
+          this._addScore(swPoints);
           const tb = this.runeSwitch.targetBarrier;
           if (tb && this.activeGrid) {
             this.activeGrid[tb.row][tb.col] = 0;
@@ -689,8 +809,7 @@
             this.dustTrail.emit(this.runeSwitch.x, this.runeSwitch.y, "#6ee7b7", 12);
           }
           this.audio.playSwitchUnlock();
-          this._syncHud();
-          this._setStatus("Crystal Barrier Unlocked! Reach Blossom in the eastern grove!");
+          this._setStatus(`Crystal Barrier Unlocked! (+${swPoints}) Reach Blossom in the eastern grove!`);
         }
       }
 
@@ -742,8 +861,9 @@
       }
 
       // Compute exact count from unique rescued fairy states
+      const fairyPoints = (this.currentLevel.scoreConfig && this.currentLevel.scoreConfig.fairyPoints) || 100;
       this.fairiesRescued = this.activeFairies.filter((f) => f.rescued).length;
-      this.score += 100;
+      this._addScore(fairyPoints);
 
       // Build crystal-bubble shard vectors for the rescue burst animation
       const shards = [];
@@ -762,7 +882,7 @@
         y: fairy.y,
         color: fairy.color || "#ffe680",
         label: `${fairy.name} Rescued!`,
-        points: "+100",
+        points: `+${fairyPoints}`,
         life: 1.15,
         maxLife: 1.15,
         shards
@@ -773,13 +893,19 @@
       }
 
       this.audio.playFairyRescue();
-      this._syncHud();
       this._pulseFairiesHud();
 
-      if (this.fairiesRescued >= total) {
+      if (this.fairiesRescued >= total && !this.victoryPending) {
+        // Freeze countdown immediately once all required fairies are rescued in time!
+        this.victoryPending = true;
         this._openExitSealBarrier();
+        this._setStatus(`All ${total} fairies rescued with ${this._formatTime(this.timeRemaining)} left! Level Complete!`);
+        this._clearVictoryTimer();
+        this.victoryTimerId = window.setTimeout(() => {
+          this.completeLevel();
+        }, 850);
       } else {
-        this._setStatus(`Rescued ${fairy.name}! (${this.fairiesRescued}/${total}) — Keep guiding them!`);
+        this._setStatus(`Rescued ${fairy.name}! (+${fairyPoints}) · ${this.fairiesRescued}/${total} fairies saved!`);
       }
       return true;
     }
@@ -832,10 +958,19 @@
     }
 
     completeLevel() {
+      if (this.state === this.states.LEVEL_COMPLETE) return;
+      this._clearVictoryTimer();
+      this.victoryPending = false;
       this.state = this.states.LEVEL_COMPLETE;
-      this.score += 250;
+
+      const sc = this.currentLevel.scoreConfig || {};
+      const clearBonus = sc.clearBonus || 250;
+      const secsLeft = Math.max(0, Math.ceil(this.timeRemaining));
+      const timeBonus = secsLeft * (sc.timeBonusPerSecond || 5);
+      this.timeBonusEarned = timeBonus;
+      this._addScore(clearBonus + timeBonus);
+
       this._clearInputs();
-      this._syncHud();
 
       if (this.currentLevel.goal && this.dustTrail) {
         this.dustTrail.emit(this.currentLevel.goal.x, this.currentLevel.goal.y, "#ffe680", 24);
@@ -848,14 +983,21 @@
       if (this.ui.completeFairies) {
         this.ui.completeFairies.textContent = `${this.fairiesRescued} / ${this.activeFairies.length}`;
       }
+      if (this.ui.completeTimeLeft) {
+        this.ui.completeTimeLeft.textContent = this._formatTime(secsLeft);
+      }
+      if (this.ui.completeTimeBonus) {
+        this.ui.completeTimeBonus.textContent = `+${timeBonus}`;
+      }
       if (this.ui.completeOverlay) {
         this.ui.completeOverlay.classList.remove("is-hidden");
       }
-      this._setStatus(`Level ${this.currentLevel.id} Complete! All fairies safely home!`);
+      this._setStatus(`Level ${this.currentLevel.id} Complete! Final Score: ${this.score} (+${timeBonus} time bonus)`);
     }
 
     startGame(levelId) {
       const startLevelId = levelId || 1;
+      this._clearVictoryTimer();
       this.isInstructionsOpen = false;
       this.state = this.states.PLAYING;
       this.score = 0;
@@ -869,6 +1011,9 @@
       }
       if (this.ui.completeOverlay) {
         this.ui.completeOverlay.classList.add("is-hidden");
+      }
+      if (this.ui.gameOverOverlay) {
+        this.ui.gameOverOverlay.classList.add("is-hidden");
       }
       if (this.ui.titleOverlay) {
         this.ui.titleOverlay.classList.add("is-hidden");
@@ -885,6 +1030,8 @@
     }
 
     returnToTitle() {
+      this._clearVictoryTimer();
+      this.victoryPending = false;
       this.state = this.states.TITLE;
       this.isInstructionsOpen = false;
       this._clearInputs();
@@ -895,6 +1042,9 @@
       }
       if (this.ui.completeOverlay) {
         this.ui.completeOverlay.classList.add("is-hidden");
+      }
+      if (this.ui.gameOverOverlay) {
+        this.ui.gameOverOverlay.classList.add("is-hidden");
       }
       if (this.ui.titleOverlay) {
         this.ui.titleOverlay.classList.remove("is-hidden");
@@ -937,6 +1087,7 @@
       if (this.ui.hudScore) {
         this.ui.hudScore.textContent = String(this.score);
       }
+      this._syncTimerHud();
     }
 
     _showLevelBanner(level) {
@@ -1006,8 +1157,12 @@
       this._updateRescueEffects(dt);
 
       if (this.state === this.states.PLAYING) {
+        this._updateTimer(dt);
         this._updatePlayer(dt);
-      } else if (this.state === this.states.LEVEL_COMPLETE && this.dustTrail) {
+      } else if (
+        (this.state === this.states.LEVEL_COMPLETE || this.state === this.states.GAME_OVER) &&
+        this.dustTrail
+      ) {
         this.dustTrail.update(dt);
       }
     }

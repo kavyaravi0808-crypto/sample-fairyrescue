@@ -47,8 +47,15 @@
   FairyRescue.levelDefinitions.push({
     id: 1,
     name: "Enchanted Forest",
-    subtitle: "Unlock the rune gate, rescue all 3 fairies, and reach the portal",
+    subtitle: "Unlock the rune gate and rescue all 3 fairies before time runs out",
     fairyTarget: 3,
+    timeLimit: 90, // Countdown timer in seconds for Level 1
+    scoreConfig: {
+      fairyPoints: 100,
+      switchPoints: 50,
+      clearBonus: 250,
+      timeBonusPerSecond: 5
+    },
     theme: {
       skyTop: "#0a1c2e",
       skyMid: "#133545",

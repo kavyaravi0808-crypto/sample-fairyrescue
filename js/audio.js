@@ -141,6 +141,17 @@
       this._playTone(base * 1.5, 0.12, 0.022, "sine", 0.02);
     }
 
+    playTimerTick(isUrgent) {
+      this._playTone(isUrgent ? 783.99 : 659.25, 0.08, isUrgent ? 0.048 : 0.032, "sine", 0);
+    }
+
+    playTimeUp() {
+      const notes = [493.88, 440.0, 392.0, 329.63];
+      notes.forEach((note, index) => {
+        this._playTone(note, 0.34, 0.055, "triangle", index * 0.1);
+      });
+    }
+
     playLevelComplete() {
       const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
       notes.forEach((note, index) => {
