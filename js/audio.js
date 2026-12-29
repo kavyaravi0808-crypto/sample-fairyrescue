@@ -135,6 +135,12 @@
       });
     }
 
+    playBarrierBump(isExitSeal) {
+      const base = isExitSeal ? 293.66 : 369.99;
+      this._playTone(base, 0.14, 0.036, "triangle", 0);
+      this._playTone(base * 1.5, 0.12, 0.022, "sine", 0.02);
+    }
+
     playLevelComplete() {
       const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
       notes.forEach((note, index) => {

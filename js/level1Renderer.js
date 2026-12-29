@@ -123,6 +123,7 @@
       const rescuedCount = fairies.filter((f) => f.rescued).length;
       const totalFairies = fairies.length || level.fairyTarget || 3;
       const runeSwitch = (runtime && runtime.runeSwitch) || level.runeSwitch;
+      const barrierEffects = (runtime && runtime.barrierEffects) || null;
       const exitOpen = rescuedCount >= totalFairies;
       const gateOpen = runeSwitch ? runeSwitch.activated : true;
 
@@ -158,7 +159,12 @@
       this._drawWallShadows(ctx, maze, activeGrid);
 
       // 9. Maze obstacles & magical barriers (trees, rune stones, plants, forcefield gates)
-      this._drawMazeObjects(ctx, maze, activeGrid, elapsedTime, rescuedCount, totalFairies);
+      this._drawMazeObjects(ctx, maze, activeGrid, elapsedTime, rescuedCount, totalFairies, barrierEffects);
+
+      // 9b. Expanding arcane collision ripple rings on touched barriers
+      if (barrierEffects && barrierEffects.ripples && barrierEffects.ripples.length) {
+        this._drawBarrierRipples(ctx, barrierEffects.ripples);
+      }
 
       // 10. Hero Fairy dust trail & burst sparkles
       if (runtime && runtime.dustTrail) {
@@ -168,8 +174,11 @@
       // 11. Trapped & rescued/following fairies
       this._drawFairies(ctx, fairies, elapsedTime);
 
-      // 12. Animated Hero Fairy character
+      // 12. Animated Hero Fairy character (+ brief barrier-touch glow aura)
       const hero = (runtime && runtime.player) || level.playerStart;
+      if (hero && hero.bumpGlow > 0.02) {
+        this._drawHeroBumpGlow(ctx, hero);
+      }
       if (hero && FairyRescue.FairySprite) {
         FairyRescue.FairySprite.draw(ctx, hero, elapsedTime, {
           role: "hero",
@@ -516,8 +525,9 @@
       ctx.restore();
     }
 
-    _drawMazeObjects(ctx, maze, activeGrid, elapsedTime, rescuedCount, totalFairies) {
+    _drawMazeObjects(ctx, maze, activeGrid, elapsedTime, rescuedCount, totalFairies, barrierEffects) {
       const ts = maze.tileSize;
+      const tileGlow = (barrierEffects && barrierEffects.tileGlow) || {};
       for (let r = 0; r < maze.rows; r++) {
         for (let c = 0; c < maze.cols; c++) {
           const tile = activeGrid[r][c];
@@ -534,24 +544,82 @@
           } else if (tile === 3) {
             this._drawMagicalPlant(ctx, cx, cy, ts * 0.42, seed, elapsedTime);
           } else if (tile === 4) {
-            this._drawExitBarrier(ctx, cx, cy, ts, elapsedTime, rescuedCount, totalFairies);
+            const flare = tileGlow[`${c},${r}`] || 0;
+            this._drawExitBarrier(ctx, cx, cy, ts, elapsedTime, rescuedCount, totalFairies, flare);
           } else if (tile === 5) {
-            this._drawRuneBarrier(ctx, cx, cy, ts, elapsedTime);
+            const flare = tileGlow[`${c},${r}`] || 0;
+            this._drawRuneBarrier(ctx, cx, cy, ts, elapsedTime, flare);
           }
         }
       }
     }
 
-    _drawRuneBarrier(ctx, cx, cy, ts, elapsedTime) {
+    _drawBarrierRipples(ctx, ripples) {
+      ctx.save();
+      for (let i = 0; i < ripples.length; i++) {
+        const rip = ripples[i];
+        const alpha = Math.max(0, rip.life / rip.maxLife);
+        ctx.strokeStyle = rip.color;
+        ctx.shadowColor = rip.color;
+        ctx.shadowBlur = 12;
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.lineWidth = 2.6 * alpha + 0.8;
+        ctx.beginPath();
+        ctx.arc(rip.x, rip.y, rip.radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Bright contact flash center during early frames
+        if (alpha > 0.55) {
+          ctx.fillStyle = "#ffffff";
+          ctx.globalAlpha = (alpha - 0.55) * 1.6;
+          ctx.beginPath();
+          ctx.arc(rip.x, rip.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    _drawHeroBumpGlow(ctx, hero) {
+      const intensity = hero.bumpGlow || 0;
+      const color = hero.bumpColor || "#67e8f9";
+      const radius = 26 + (1 - intensity) * 10;
+      ctx.save();
+      const grad = ctx.createRadialGradient(hero.x, hero.y, 4, hero.x, hero.y, radius);
+      grad.addColorStop(0, "rgba(255, 255, 255, 0.55)");
+      grad.addColorStop(0.5, color);
+      grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.globalAlpha = intensity * 0.65;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(hero.x, hero.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawRuneBarrier(ctx, cx, cy, ts, elapsedTime, flare) {
+      const f = flare || 0;
       const pulse = 0.72 + 0.28 * Math.sin(elapsedTime * 4.2);
+      const shake = f > 0 ? Math.sin(elapsedTime * 55) * f * 2.2 : 0;
       const half = ts * 0.46;
 
       ctx.save();
-      ctx.translate(cx, cy);
+      ctx.translate(cx + shake, cy);
+
+      // Extra outer shimmer aura when fairy touches the barrier
+      if (f > 0.02) {
+        const hitAura = ctx.createRadialGradient(0, 0, 6, 0, 0, half * 1.6);
+        hitAura.addColorStop(0, `rgba(165, 243, 252, ${0.55 * f})`);
+        hitAura.addColorStop(1, "rgba(103, 232, 249, 0)");
+        ctx.fillStyle = hitAura;
+        ctx.beginPath();
+        ctx.arc(0, 0, half * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Glowing cyan arcane forcefield backdrop
       const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, half * 1.15);
-      grad.addColorStop(0, `rgba(103, 232, 249, ${0.42 * pulse})`);
+      grad.addColorStop(0, `rgba(103, 232, 249, ${Math.min(0.9, 0.42 * pulse + f * 0.4)})`);
       grad.addColorStop(1, "rgba(14, 116, 144, 0.16)");
       ctx.fillStyle = grad;
       this._roundRect(ctx, -half, -half, half * 2, half * 2, 10);
@@ -559,18 +627,18 @@
 
       // Side crystal pylons
       ctx.fillStyle = "#164e63";
-      ctx.strokeStyle = "#67e8f9";
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = f > 0.1 ? "#ffffff" : "#67e8f9";
+      ctx.lineWidth = 1.6 + f * 0.8;
       ctx.fillRect(-half + 1, -half + 3, 7, half * 2 - 6);
       ctx.strokeRect(-half + 1, -half + 3, 7, half * 2 - 6);
       ctx.fillRect(half - 8, -half + 3, 7, half * 2 - 6);
       ctx.strokeRect(half - 8, -half + 3, 7, half * 2 - 6);
 
       // Shimmering horizontal laser bars
-      ctx.strokeStyle = "#a5f3fc";
+      ctx.strokeStyle = f > 0.2 ? "#ffffff" : "#a5f3fc";
       ctx.shadowColor = "#67e8f9";
-      ctx.shadowBlur = 10;
-      ctx.lineWidth = 2.2;
+      ctx.shadowBlur = 10 + f * 14;
+      ctx.lineWidth = 2.2 + f * 1.1;
       for (let i = -1; i <= 1; i++) {
         const y = i * 10 + Math.sin(elapsedTime * 5 + i) * 1.2;
         ctx.beginPath();
@@ -593,40 +661,53 @@
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = "#67e8f9";
+      ctx.fillStyle = f > 0.2 ? "#ffffff" : "#67e8f9";
       ctx.beginPath();
-      ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+      ctx.arc(0, 0, 2.8 + f * 1.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    _drawExitBarrier(ctx, cx, cy, ts, elapsedTime, rescuedCount, totalFairies) {
+    _drawExitBarrier(ctx, cx, cy, ts, elapsedTime, rescuedCount, totalFairies, flare) {
+      const f = flare || 0;
       const pulse = 0.72 + 0.28 * Math.sin(elapsedTime * 3.8);
+      const shake = f > 0 ? Math.sin(elapsedTime * 55) * f * 2.2 : 0;
       const half = ts * 0.46;
 
       ctx.save();
-      ctx.translate(cx, cy);
+      ctx.translate(cx + shake, cy);
+
+      // Extra outer violet-gold shield flare when touched
+      if (f > 0.02) {
+        const hitAura = ctx.createRadialGradient(0, 0, 6, 0, 0, half * 1.6);
+        hitAura.addColorStop(0, `rgba(245, 208, 254, ${0.55 * f})`);
+        hitAura.addColorStop(1, "rgba(232, 121, 249, 0)");
+        ctx.fillStyle = hitAura;
+        ctx.beginPath();
+        ctx.arc(0, 0, half * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Violet-gold sealed portal shield
       const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, half * 1.15);
-      grad.addColorStop(0, `rgba(232, 121, 249, ${0.42 * pulse})`);
+      grad.addColorStop(0, `rgba(232, 121, 249, ${Math.min(0.9, 0.42 * pulse + f * 0.42)})`);
       grad.addColorStop(1, "rgba(88, 28, 135, 0.2)");
       ctx.fillStyle = grad;
       this._roundRect(ctx, -half, -half, half * 2, half * 2, 10);
       ctx.fill();
 
       // Glowing seal border
-      ctx.strokeStyle = "#f0abfc";
+      ctx.strokeStyle = f > 0.2 ? "#ffffff" : "#f0abfc";
       ctx.shadowColor = "#e879f9";
-      ctx.shadowBlur = 10;
-      ctx.lineWidth = 2;
+      ctx.shadowBlur = 10 + f * 14;
+      ctx.lineWidth = 2 + f * 1.2;
       this._roundRect(ctx, -half + 2, -half + 2, half * 2 - 4, half * 2 - 4, 9);
       ctx.stroke();
       ctx.shadowBlur = 0;
 
       // Crossed arcane shimmer strands
-      ctx.strokeStyle = "rgba(255, 232, 163, 0.65)";
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = f > 0.2 ? "rgba(255, 255, 255, 0.92)" : "rgba(255, 232, 163, 0.65)";
+      ctx.lineWidth = 1.6 + f * 0.8;
       ctx.beginPath();
       ctx.moveTo(-half + 7, -half + 7);
       ctx.lineTo(half - 7, half - 7);

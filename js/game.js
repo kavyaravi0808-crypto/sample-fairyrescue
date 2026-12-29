@@ -25,7 +25,7 @@
       this.score = 0;
       this.fairiesRescued = 0;
 
-      // Runtime puzzle & fairy character state
+      // Runtime puzzle, collision feedback & fairy character state
       this.keysDown = new Set();
       this.player = null;
       this.activeGrid = null;
@@ -34,8 +34,13 @@
       this.exitBarrierOpened = false;
       this.rescuedOrder = [];
       this.heroHistory = [];
+      this.barrierEffects = {
+        ripples: [],       // Expanding impact rings at exact barrier contact point
+        tileGlow: {},      // { "col,row": 0..1 } shimmer/flare intensity on touched barrier tile
+        lastBumpAt: 0      // Cooldown timer for audio/spark throttling
+      };
       this.dustTrail = FairyRescue.FairySprite && FairyRescue.FairySprite.Trail
-        ? new FairyRescue.FairySprite.Trail(72)
+        ? new FairyRescue.FairySprite.Trail(84)
         : null;
       this.dustEmitTimer = 0;
 
@@ -306,6 +311,11 @@
       this.exitBarrierOpened = false;
       this.rescuedOrder = [];
       this.heroHistory = [];
+      this.barrierEffects = {
+        ripples: [],
+        tileGlow: {},
+        lastBumpAt: 0
+      };
       this._clearInputs();
       this._initLevelRuntime(level);
       if (this.dustTrail) {
@@ -355,7 +365,9 @@
           ...level.playerStart,
           palette: { ...level.playerStart.palette },
           vx: 0,
-          vy: 0
+          vy: 0,
+          bumpGlow: 0,
+          bumpColor: "#67e8f9"
         };
         this.heroHistory = [{ x: this.player.x, y: this.player.y }];
       } else {
@@ -363,14 +375,19 @@
       }
     }
 
-    _isPositionWalkable(maze, x, y, radius) {
+    /**
+     * Precise circle-vs-AABB collision inspection against maze tiles & outer boundaries.
+     * Distinguishes magical barriers (tile 4 = Exit Seal, tile 5 = Rune Gate) and
+     * computes exact contact point + surface normal for visual feedback.
+     */
+    _inspectCollision(maze, x, y, radius) {
       if (!maze) {
-        return (
-          x - radius >= 0 &&
-          x + radius <= this.config.CANVAS_WIDTH &&
-          y - radius >= 0 &&
-          y + radius <= this.config.CANVAS_HEIGHT
-        );
+        const out =
+          x - radius < 0 ||
+          x + radius > this.config.CANVAS_WIDTH ||
+          y - radius < 0 ||
+          y + radius > this.config.CANVAS_HEIGHT;
+        return { blocked: out, isBarrier: false, tile: out ? 1 : 0 };
       }
 
       const grid = this.activeGrid || maze.grid;
@@ -380,28 +397,132 @@
       const minY = maze.offsetY + radius;
       const maxY = maze.offsetY + maze.rows * ts - radius;
 
-      // Hard outer game boundary protection
       if (x < minX || x > maxX || y < minY || y > maxY) {
-        return false;
+        return { blocked: true, isBarrier: false, tile: 1 };
       }
 
-      const checks = [
-        [x - radius, y - radius],
-        [x + radius, y - radius],
-        [x - radius, y + radius],
-        [x + radius, y + radius]
-      ];
-      for (let i = 0; i < checks.length; i++) {
-        const col = Math.floor((checks[i][0] - maze.offsetX) / ts);
-        const row = Math.floor((checks[i][1] - maze.offsetY) / ts);
-        if (row < 0 || row >= maze.rows || col < 0 || col >= maze.cols) {
-          return false;
-        }
-        if (grid[row][col] !== 0) {
-          return false;
+      const minCol = Math.max(0, Math.floor((x - radius - maze.offsetX) / ts));
+      const maxCol = Math.min(maze.cols - 1, Math.floor((x + radius - maze.offsetX) / ts));
+      const minRow = Math.max(0, Math.floor((y - radius - maze.offsetY) / ts));
+      const maxRow = Math.min(maze.rows - 1, Math.floor((y + radius - maze.offsetY) / ts));
+
+      let solidHit = null;
+
+      for (let r = minRow; r <= maxRow; r++) {
+        for (let c = minCol; c <= maxCol; c++) {
+          const tile = grid[r][c];
+          if (tile === 0) continue;
+
+          const rx = maze.offsetX + c * ts;
+          const ry = maze.offsetY + r * ts;
+          const closestX = Math.max(rx, Math.min(x, rx + ts));
+          const closestY = Math.max(ry, Math.min(y, ry + ts));
+          const dx = x - closestX;
+          const dy = y - closestY;
+          const distSq = dx * dx + dy * dy;
+
+          if (distSq < radius * radius) {
+            const dist = Math.sqrt(distSq) || 0.001;
+            const info = {
+              blocked: true,
+              tile,
+              col: c,
+              row: r,
+              isBarrier: tile === 4 || tile === 5,
+              contactX: closestX,
+              contactY: closestY,
+              nx: dx / dist,
+              ny: dy / dist
+            };
+            // Prioritize reporting magical barrier contact for responsive visual feedback
+            if (info.isBarrier) {
+              return info;
+            }
+            if (!solidHit) {
+              solidHit = info;
+            }
+          }
         }
       }
-      return true;
+
+      return solidHit || { blocked: false, isBarrier: false, tile: 0 };
+    }
+
+    _isPositionWalkable(maze, x, y, radius) {
+      return !this._inspectCollision(maze, x, y, radius).blocked;
+    }
+
+    _triggerBarrierFeedback(hit) {
+      if (!hit || !hit.isBarrier) return;
+      const isExitSeal = hit.tile === 4;
+      const color = isExitSeal ? "#f0abfc" : "#67e8f9";
+      const key = `${hit.col},${hit.row}`;
+
+      // Keep the barrier shield flaring while touched
+      this.barrierEffects.tileGlow[key] = 1.0;
+
+      // Highlight the Hero Fairy with a matching magical rim glow
+      if (this.player) {
+        this.player.bumpGlow = 1.0;
+        this.player.bumpColor = color;
+      }
+
+      // Throttle ripple waves, spark bursts, chime & status message so holding a key feels smooth
+      const now = this.elapsedTime;
+      if (now - this.barrierEffects.lastBumpAt < 0.24) return;
+      this.barrierEffects.lastBumpAt = now;
+
+      this.barrierEffects.ripples.push({
+        x: hit.contactX,
+        y: hit.contactY,
+        radius: 5,
+        maxRadius: 34,
+        life: 0.42,
+        maxLife: 0.42,
+        color
+      });
+
+      if (this.dustTrail) {
+        this.dustTrail.emit(hit.contactX, hit.contactY, color, 6);
+      }
+
+      this.audio.playBarrierBump(isExitSeal);
+
+      if (isExitSeal) {
+        const remaining = Math.max(0, this.activeFairies.length - this.fairiesRescued);
+        this._setStatus(`Exit Seal Blocked — Rescue ${remaining} more ${remaining === 1 ? "fairy" : "fairies"} to break the seal!`);
+      } else {
+        this._setStatus("Crystal Barrier Blocked — Step on the glowing Rune Switch to unlock it!");
+      }
+    }
+
+    _updateBarrierEffects(dt) {
+      // Smoothly decay tile glow intensity
+      const keys = Object.keys(this.barrierEffects.tileGlow);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        this.barrierEffects.tileGlow[k] = Math.max(0, this.barrierEffects.tileGlow[k] - dt * 2.8);
+        if (this.barrierEffects.tileGlow[k] <= 0.01) {
+          delete this.barrierEffects.tileGlow[k];
+        }
+      }
+
+      // Expand & fade contact ripple rings
+      for (let i = this.barrierEffects.ripples.length - 1; i >= 0; i--) {
+        const rip = this.barrierEffects.ripples[i];
+        rip.life -= dt;
+        if (rip.life <= 0) {
+          this.barrierEffects.ripples.splice(i, 1);
+          continue;
+        }
+        const progress = 1 - rip.life / rip.maxLife;
+        rip.radius = 5 + (rip.maxRadius - 5) * progress;
+      }
+
+      // Fade Hero Fairy barrier-touch glow
+      if (this.player && this.player.bumpGlow > 0) {
+        this.player.bumpGlow = Math.max(0, this.player.bumpGlow - dt * 3.0);
+      }
     }
 
     _clampToBounds(maze, x, y, radius) {
@@ -474,10 +595,15 @@
         const dy = this.player.vy * stepDt;
 
         if (dx !== 0) {
-          if (this._isPositionWalkable(maze, this.player.x + dx, this.player.y, r)) {
+          const hitX = this._inspectCollision(maze, this.player.x + dx, this.player.y, r);
+          if (!hitX.blocked) {
             this.player.x += dx;
+          } else if (hitX.isBarrier) {
+            // Stop cleanly flush against the magical barrier face + glow feedback
+            this.player.vx = 0;
+            this._triggerBarrierFeedback(hitX);
           } else if (Math.abs(iy) < 0.1 && this._tryCornerSlide(maze, "x", dx, r)) {
-            if (this._isPositionWalkable(maze, this.player.x + dx, this.player.y, r)) {
+            if (!this._inspectCollision(maze, this.player.x + dx, this.player.y, r).blocked) {
               this.player.x += dx;
             }
           } else {
@@ -486,10 +612,15 @@
         }
 
         if (dy !== 0) {
-          if (this._isPositionWalkable(maze, this.player.x, this.player.y + dy, r)) {
+          const hitY = this._inspectCollision(maze, this.player.x, this.player.y + dy, r);
+          if (!hitY.blocked) {
             this.player.y += dy;
+          } else if (hitY.isBarrier) {
+            // Stop cleanly flush against the magical barrier face + glow feedback
+            this.player.vy = 0;
+            this._triggerBarrierFeedback(hitY);
           } else if (Math.abs(ix) < 0.1 && this._tryCornerSlide(maze, "y", dy, r)) {
-            if (this._isPositionWalkable(maze, this.player.x, this.player.y + dy, r)) {
+            if (!this._inspectCollision(maze, this.player.x, this.player.y + dy, r).blocked) {
               this.player.y += dy;
             }
           } else {
@@ -781,6 +912,7 @@
 
     update(dt) {
       this.renderer.update(dt);
+      this._updateBarrierEffects(dt);
 
       if (this.state === this.states.PLAYING) {
         this._updatePlayer(dt);
@@ -800,7 +932,8 @@
         dustTrail: this.dustTrail,
         grid: this.activeGrid,
         fairies: this.activeFairies,
-        runeSwitch: this.runeSwitch
+        runeSwitch: this.runeSwitch,
+        barrierEffects: this.barrierEffects
       });
     }
   }
