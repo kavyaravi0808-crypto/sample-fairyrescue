@@ -54,6 +54,7 @@
       };
       this.rescueAnimations = []; // Bubble-pop rings, shards & floating "RESCUED!" toasts
       this.barrierUnlockEffects = []; // Traveling energy beams & "UNLOCKED!" shockwaves
+      this.transitionAlpha = 0; // Smooth magical fade-in overlay on level enter
       this.hudPulseTimerId = null;
       this.dustTrail = FairyRescue.FairySprite && FairyRescue.FairySprite.Trail
         ? new FairyRescue.FairySprite.Trail(84)
@@ -394,10 +395,14 @@
       };
       this.rescueAnimations = [];
       this.barrierUnlockEffects = [];
+      this.transitionAlpha = 0.72; // Smooth magical fade-in when entering any level
       this._clearInputs();
       this._initLevelRuntime(level);
       if (this.dustTrail) {
         this.dustTrail.clear();
+      }
+      if (this.audio && this.state === this.states.PLAYING) {
+        this.audio.startAmbient(level.id === 2 ? "cave" : "forest");
       }
 
       this._syncHud();
@@ -840,6 +845,10 @@
         this.player.bumpGlow = Math.max(0, this.player.bumpGlow - dt * 3.0);
       }
 
+      if (this.transitionAlpha > 0) {
+        this.transitionAlpha = Math.max(0, this.transitionAlpha - dt * 1.4);
+      }
+
       // Decay switch-to-barrier unlock beam & shockwave animations
       for (let i = this.barrierUnlockEffects.length - 1; i >= 0; i--) {
         const eff = this.barrierUnlockEffects[i];
@@ -1050,6 +1059,7 @@
         if (!sw || sw.activated) continue;
         const dist = Math.hypot(this.player.x - sw.x, this.player.y - sw.y);
         if (dist <= 40) {
+          this.audio.playInteraction();
           this._activateSwitch(sw);
           return true;
         }
@@ -1465,6 +1475,7 @@
         barrierUnlockEffects: this.barrierUnlockEffects,
         movingStones: this.movingStones,
         tempBarriers: this.tempBarriers,
+        transitionAlpha: this.transitionAlpha,
         rescueAnimations: this.rescueAnimations
       });
     }

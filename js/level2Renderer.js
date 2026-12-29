@@ -109,6 +109,7 @@
       const movingStones = (runtime && runtime.movingStones) || [];
       const tempBarriers = (runtime && runtime.tempBarriers) || [];
       const rescueAnimations = (runtime && runtime.rescueAnimations) || [];
+      const transitionAlpha = (runtime && runtime.transitionAlpha) || 0;
       const exitOpen = rescuedCount >= totalFairies;
 
       ctx.clearRect(0, 0, this.width, this.height);
@@ -194,11 +195,20 @@
         });
       }
 
-      // 13. Outer framing crystal clusters & drifting subterranean mist
+      // 13. Outer framing crystal clusters, rising sparkles & drifting mist
       this._drawBorderCrystals(ctx, elapsedTime);
       this._drawMist(ctx, elapsedTime);
       this._drawSparkles(ctx, elapsedTime);
       this._drawVignette(ctx);
+
+      // 14. Smooth magical fade-in transition veil on level entry
+      if (transitionAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = transitionAlpha;
+        ctx.fillStyle = "#090624";
+        ctx.fillRect(0, 0, this.width, this.height);
+        ctx.restore();
+      }
     }
 
     _drawBackdrop(ctx, elapsedTime) {
@@ -1107,24 +1117,26 @@
 
     _drawSparkles(ctx, elapsedTime) {
       ctx.save();
-      this.sparkles.forEach((s) => {
+      this.sparkles.forEach((s, idx) => {
         const x = s.baseX + Math.sin(elapsedTime * s.speed + s.phase) * s.ampX;
-        const y = s.baseY + Math.cos(elapsedTime * s.speed * 1.2 + s.phase) * s.ampY;
+        // Gently rise upward like enchanted cavern stardust
+        const rise = (elapsedTime * (8 + (idx % 4) * 3) + s.phase * 25) % (this.height - 60);
+        const y = (this.height - 30) - rise;
         const glow = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(elapsedTime * 2.8 + s.phase));
 
-        const g = ctx.createRadialGradient(x, y, 0.5, x, y, s.radius * 4.2);
+        const g = ctx.createRadialGradient(x, y, 0.5, x, y, s.radius * 4.4);
         g.addColorStop(0, s.color);
         g.addColorStop(1, "rgba(255,255,255,0)");
-        ctx.globalAlpha = glow * 0.8;
+        ctx.globalAlpha = glow * 0.82;
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(x, y, s.radius * 4.2, 0, Math.PI * 2);
+        ctx.arc(x, y, s.radius * 4.4, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.globalAlpha = Math.min(1, glow + 0.15);
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(x, y, s.radius * 0.5, 0, Math.PI * 2);
+        ctx.arc(x, y, s.radius * 0.52, 0, Math.PI * 2);
         ctx.fill();
       });
       ctx.restore();

@@ -159,15 +159,33 @@
       });
     }
 
-    startAmbient() {
+    playInteraction() {
+      this._playTone(740.0, 0.14, 0.04, "sine", 0);
+      this._playTone(1108.73, 0.18, 0.025, "triangle", 0.03);
+    }
+
+    startAmbient(mood) {
+      const nextMood = mood || "forest";
+      if (this.ambientMood !== nextMood && this.ambientTimerId !== null) {
+        this.stopAmbient();
+      }
+      this.ambientMood = nextMood;
       if (!this.enabled || this.ambientTimerId !== null) return;
 
-      const scale = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
+      const forestScale = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
+      const caveScale = [261.63, 311.13, 392.0, 466.16, 523.25, 622.25, 783.99];
+      const scale = nextMood === "cave" ? caveScale : forestScale;
+      const interval = nextMood === "cave" ? 1800 : 2400;
+
       this.ambientTimerId = global.setInterval(() => {
         if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
         const note = scale[Math.floor(Math.random() * scale.length)];
-        this._playTone(note, 0.95, 0.014, "sine", 0);
-      }, 2400);
+        this._playTone(note, nextMood === "cave" ? 1.35 : 0.95, 0.016, "sine", 0);
+        if (nextMood === "cave" && Math.random() > 0.45) {
+          // Delicate crystalline harmonic sparkle overtone
+          this._playTone(note * 2, 0.9, 0.008, "triangle", 0.18);
+        }
+      }, interval);
     }
 
     stopAmbient() {
